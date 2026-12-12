@@ -148,4 +148,56 @@ class SemesterSchedule {
           : next,
     );
   }
+
+  /// Finds the next planned lecture for [group] and [kind] in the current week,
+  /// or automatically matches the earliest remaining planned lecture from
+  /// upcoming weeks when a teacher gives a lecture ahead of schedule.
+  PlannedLecture? nextPlannedLecture(
+    DateTime now, {
+    required String group,
+    required LectureKind kind,
+  }) {
+    final current = nextLecture(now, group: group, kind: kind);
+    if (current != null) return current;
+    final candidates = lectures.where(
+      (lecture) =>
+          lecture.group == group &&
+          lecture.slot.kind == kind &&
+          lecture.status == PlannedLectureStatus.planned,
+    );
+    return candidates.fold<PlannedLecture?>(null, (best, lecture) {
+      if (best == null) return lecture;
+      if (lecture.slot.weekNumber != best.slot.weekNumber) {
+        return lecture.slot.weekNumber < best.slot.weekNumber ? lecture : best;
+      }
+      return lecture.slot.lectureNumber < best.slot.lectureNumber
+          ? lecture
+          : best;
+    });
+  }
+
+  /// Picks the default upcoming planned lecture for the teacher's home card.
+  PlannedLecture? nextScheduledLecture(DateTime now) {
+    final planned = lectures
+        .where((lecture) => lecture.status == PlannedLectureStatus.planned)
+        .toList();
+    if (planned.isEmpty) return null;
+    final currentWeek = teachingWeekAt(now);
+    if (currentWeek != null) {
+      final thisWeek = planned.where(
+        (lecture) => lecture.slot.weekNumber == currentWeek,
+      );
+      if (thisWeek.isNotEmpty) {
+        return thisWeek.reduce(
+          (a, b) => a.slot.lectureNumber <= b.slot.lectureNumber ? a : b,
+        );
+      }
+    }
+    return planned.reduce((a, b) {
+      if (a.slot.weekNumber != b.slot.weekNumber) {
+        return a.slot.weekNumber < b.slot.weekNumber ? a : b;
+      }
+      return a.slot.lectureNumber <= b.slot.lectureNumber ? a : b;
+    });
+  }
 }

@@ -13,21 +13,22 @@ class AccountFormSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
+          spacing: 14,
           children: [
             Semantics(
               header: true,
               child: Text(
                 title,
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.primary,
+                ),
               ),
             ),
             ...children,

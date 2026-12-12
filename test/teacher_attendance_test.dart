@@ -136,6 +136,8 @@ void main() {
     );
     await tester.tap(find.byTooltip('طلبات الحضور'));
     await tester.pumpAndSettle();
+    await tester.drag(find.text(visitor.fullName!), const Offset(-220, 0));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('قبول الطلب'));
     await tester.pumpAndSettle();
     await tester.pageBack();

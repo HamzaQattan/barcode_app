@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../widgets/app_chrome.dart';
 import 'minesweeper_game.dart';
 import 'puzzle_style.dart';
 import 'puzzle_support.dart';
@@ -70,8 +71,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
     final colors = theme.colorScheme;
     const style = PuzzleStyle.mines;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('كاسحة الألغام'),
+      appBar: barcodeAppBar(
         actions: [
           IconButton(
             tooltip: 'طريقة اللعب',
@@ -87,6 +87,8 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
       ),
       body: PuzzleStage(
         style: style,
+        title: 'كاسحة الألغام',
+        celebrate: _game.status == MineGameStatus.won,
         children: [
           PuzzleBanner(
             style: style,

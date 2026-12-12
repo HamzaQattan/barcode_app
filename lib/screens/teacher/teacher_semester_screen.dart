@@ -5,6 +5,7 @@ import '../../models/user.dart';
 import '../../services/api_exception.dart';
 import '../../services/attendance_api.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_chrome.dart';
 
 class TeacherSemesterScreen extends StatefulWidget {
   const TeacherSemesterScreen({
@@ -26,6 +27,15 @@ class _TeacherSemesterScreenState extends State<TeacherSemesterScreen> {
 
   Future<SemesterSchedule> _load() =>
       widget.api.getSemesterSchedule(teacher: widget.teacher);
+
+  Future<void> _pullRefresh() async {
+    if (_saving) return;
+    final next = _load();
+    setState(() => _schedule = next);
+    try {
+      await next;
+    } catch (_) {}
+  }
 
   Future<void> _skip(PlannedLecture lecture) async {
     if (_saving) return;
@@ -81,126 +91,208 @@ class _TeacherSemesterScreenState extends State<TeacherSemesterScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('جدول الفصل'),
-      actions: [
-        IconButton(
-          onPressed: _saving ? null : () => setState(() => _schedule = _load()),
-          icon: const Icon(Icons.refresh),
-          tooltip: 'تحديث الجدول',
-        ),
-      ],
-    ),
-    body: FutureBuilder<SemesterSchedule>(
-      future: _schedule,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          final error = snapshot.error;
-          return Center(
-            child: Text(
-              error is ApiException ? error.message : 'تعذّر عرض جدول الفصل.',
+    appBar: barcodeAppBar(),
+    body: SafeArea(
+      top: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppScreenHeader(title: 'جدول الفصل'),
+          Expanded(
+            child: FutureBuilder<SemesterSchedule>(
+              future: _schedule,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  final error = snapshot.error;
+                  return AppLiquidRefresh(
+                    onRefresh: _pullRefresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 64),
+                        AppStatePlaceholder(
+                          icon: Icons.calendar_today_outlined,
+                          message: error is ApiException
+                              ? error.message
+                              : 'تعذّر عرض جدول الفصل.',
+                          isError: true,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final schedule = snapshot.data;
+                if (schedule == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (schedule.lectures.isEmpty) {
+                  return AppLiquidRefresh(
+                    onRefresh: _pullRefresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 64),
+                        AppStatePlaceholder(
+                          icon: Icons.calendar_month_outlined,
+                          message: 'لم يضف القسم محاضرات بعد.',
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final byWeek = <int, List<PlannedLecture>>{};
+                for (final lecture in schedule.lectures) {
+                  (byWeek[lecture.slot.weekNumber] ??= []).add(lecture);
+                }
+                final weeks = byWeek.keys.toList()..sort();
+                final activeWeek = schedule.teachingWeekAt(DateTime.now());
+                final expandedWeek = byWeek.containsKey(activeWeek)
+                    ? activeWeek
+                    : weeks.first;
+                final theme = Theme.of(context);
+                final colors = theme.colorScheme;
+                final skipAccent = theme.brightness == Brightness.dark
+                    ? colors.error
+                    : AppTheme.burgundy;
+
+                return AppLiquidRefresh(
+                  onRefresh: _pullRefresh,
+                  child: ListView.separated(
+                    padding: AppTheme.contentPadding,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: weeks.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final week = weeks[index];
+                      final isCurrent = week == activeWeek;
+                      final headerColor = isCurrent
+                          ? colors.primary
+                          : colors.onSurface;
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: Card(
+                            margin: EdgeInsets.zero,
+                            clipBehavior: Clip.antiAlias,
+                            child: ExpansionTile(
+                              key: PageStorageKey(week),
+                              initiallyExpanded: week == expandedWeek,
+                              backgroundColor: colors.surfaceContainerLow,
+                              collapsedBackgroundColor: isCurrent
+                                  ? colors.primaryContainer.withValues(
+                                      alpha: 0.48,
+                                    )
+                                  : colors.surfaceContainerLow,
+                              shape: const Border(),
+                              collapsedShape: const Border(),
+                              textColor: headerColor,
+                              collapsedTextColor: headerColor,
+                              iconColor: headerColor,
+                              collapsedIconColor: colors.onSurfaceVariant,
+                              leading: AppIconTile(
+                                size: 38,
+                                radius: 10,
+                                backgroundColor: isCurrent
+                                    ? colors.primary
+                                    : colors.primaryContainer,
+                                foregroundColor: isCurrent
+                                    ? colors.onPrimary
+                                    : colors.onPrimaryContainer,
+                                icon: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 18,
+                                ),
+                              ),
+                              title: Text(
+                                'الأسبوع $week',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: headerColor,
+                                  fontFeatures: AppTheme.tabular,
+                                ),
+                              ),
+                              children: [
+                                for (final lecture in byWeek[week]!) ...[
+                                  const Divider(height: 1),
+                                  _lectureRow(lecture, skipAccent),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
-          );
-        }
-        final schedule = snapshot.data;
-        if (schedule == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (schedule.lectures.isEmpty) {
-          return const Center(child: Text('لم يضف القسم محاضرات بعد.'));
-        }
-        final byWeek = <int, List<PlannedLecture>>{};
-        for (final lecture in schedule.lectures) {
-          (byWeek[lecture.slot.weekNumber] ??= []).add(lecture);
-        }
-        final weeks = byWeek.keys.toList()..sort();
-        final activeWeek = schedule.teachingWeekAt(DateTime.now());
-        final expandedWeek = byWeek.containsKey(activeWeek)
-            ? activeWeek
-            : weeks.first;
-        final theme = Theme.of(context);
-        final colors = theme.colorScheme;
-        final accent = theme.brightness == Brightness.dark
-            ? colors.error
-            : AppTheme.burgundy;
-        return SafeArea(
-          top: false,
-          child: ListView.separated(
-            padding: AppTheme.contentPadding,
-            itemCount: weeks.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final week = weeks[index];
-              return Card(
-                margin: EdgeInsets.zero,
-                clipBehavior: Clip.antiAlias,
-                child: ExpansionTile(
-                  key: PageStorageKey(week),
-                  initiallyExpanded: week == expandedWeek,
-                  backgroundColor: colors.surfaceContainerLow,
-                  collapsedBackgroundColor: Color.alphaBlend(
-                    accent.withValues(alpha: 0.08),
-                    colors.surface,
-                  ),
-                  shape: const Border(),
-                  collapsedShape: const Border(),
-                  textColor: accent,
-                  collapsedTextColor: accent,
-                  iconColor: accent,
-                  collapsedIconColor: accent,
-                  leading: const Icon(Icons.calendar_today_outlined),
-                  title: Text(
-                    'الأسبوع $week',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  children: [
-                    for (final lecture in byWeek[week]!) ...[
-                      const Divider(height: 1),
-                      _lectureRow(lecture, accent),
-                    ],
-                  ],
-                ),
-              );
-            },
           ),
-        );
-      },
+        ],
+      ),
     ),
   );
 
-  Widget _lectureRow(PlannedLecture lecture, Color accent) {
-    final status = switch (lecture.status) {
-      PlannedLectureStatus.planned => 'مجدولة',
-      PlannedLectureStatus.started => 'بدأت',
-      PlannedLectureStatus.skipped => 'تم التخطي',
-      PlannedLectureStatus.pendingSync => 'بانتظار المزامنة',
-      PlannedLectureStatus.syncRejected => 'رفض الخادم البدء دون اتصال',
+  Widget _lectureRow(PlannedLecture lecture, Color skipAccent) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (status, statusColor) = switch (lecture.status) {
+      PlannedLectureStatus.planned => ('مجدولة', colors.primary),
+      PlannedLectureStatus.started => ('منتهية', AppTheme.successColor(context)),
+      PlannedLectureStatus.skipped => ('تم التخطي', colors.onSurfaceVariant),
+      PlannedLectureStatus.pendingSync => ('بانتظار المزامنة', colors.secondary),
+      PlannedLectureStatus.syncRejected => (
+        'رفض الخادم البدء دون اتصال',
+        colors.error,
+      ),
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '${lecture.slot.kind.label} · المحاضرة ${lecture.slot.lectureNumber}',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontFeatures: AppTheme.tabular,
+            ),
           ),
           const SizedBox(height: 4),
-          Text('الفئة ${lecture.group} · $status'),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'الفئة ${lecture.group} · $status',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontFeatures: AppTheme.tabular,
+                  ),
+                ),
+              ),
+            ],
+          ),
           if (lecture.status == PlannedLectureStatus.planned)
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: _saving ? null : () => _skip(lecture),
                 style: TextButton.styleFrom(
-                  foregroundColor: accent,
+                  foregroundColor: skipAccent,
                   minimumSize: const Size(0, 48),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.skip_next_outlined),
-                    SizedBox(width: 10),
+                    SizedBox(width: 8),
                     Flexible(child: Text('تخطي المحاضرة')),
                   ],
                 ),

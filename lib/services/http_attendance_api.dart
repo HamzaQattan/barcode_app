@@ -1077,6 +1077,11 @@ class HttpAttendanceApi implements AttendanceApi, AuthenticatedAttendanceApi {
         weekNumber: row['weekNumber'] == null
             ? null
             : _positiveInt(row['weekNumber']),
+        lectureDate: row['lectureDate'] != null
+            ? _date(row['lectureDate'])
+            : row['createdAt'] != null
+            ? _date(row['createdAt'])
+            : _date(row['scannedAt']),
         student: AttendanceRecord(
           studentId: _id(row['studentId']),
           fullName: _string(row['fullName']),

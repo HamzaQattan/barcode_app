@@ -2,17 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/semester_schedule.dart';
 import '../../models/user.dart';
+import '../../services/api_exception.dart';
 import '../../services/attendance_api.dart';
 import '../../services/authenticated_attendance_api.dart';
 import '../../services/teacher_visit_push.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_chrome.dart';
 import '../../widgets/sign_out_button.dart';
 import 'group_attendance_screen.dart';
+import 'teacher_attendance_edit_screen.dart';
 import 'teacher_lecture_history_screen.dart';
 import 'teacher_lecture_screen.dart';
-import 'teacher_attendance_edit_screen.dart';
 import 'teacher_semester_screen.dart';
+
+enum _LectureStartChoice { defaultLecture, otherLecture }
 
 class TeacherHomeScreen extends StatefulWidget {
   const TeacherHomeScreen({
@@ -44,6 +49,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   Future<void>? _refreshing;
   bool _syncingLectures = false;
   bool _preparingSchedule = false;
+  bool _skippingLecture = false;
+  bool _startingLecture = false;
+  SemesterSchedule? _schedule;
   bool _inInbox = false;
   bool _signingOut = false;
   bool _bindingPush = false;
@@ -104,15 +112,243 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     unawaited(_syncLectures());
   }
 
+  Future<void> _pullRefresh() async {
+    await Future.wait([_refreshVisits(), _prepareSchedule(), _syncLectures()]);
+  }
+
   Future<void> _prepareSchedule() async {
     if (_preparingSchedule || _signingOut) return;
     _preparingSchedule = true;
     try {
-      await widget.api.getSemesterSchedule(teacher: widget.user);
+      final schedule = await widget.api.getSemesterSchedule(
+        teacher: widget.user,
+      );
+      if (mounted && !_signingOut) {
+        setState(() => _schedule = schedule);
+      }
     } catch (_) {
       // The lecture form can use the existing timetable or request it again.
     } finally {
       _preparingSchedule = false;
+    }
+  }
+
+  PlannedLecture? _nextPlannedLecture() =>
+      _schedule?.nextScheduledLecture(DateTime.now());
+
+  Future<void> _onTapCreateLecture() async {
+    if (_startingLecture || _signingOut) return;
+    final nextLecture = _nextPlannedLecture();
+    if (nextLecture == null) {
+      await _open(
+        TeacherLectureScreen(
+          api: widget.api,
+          teacher: widget.user,
+          allowEarlyLectures: true,
+        ),
+        refreshScheduleOnReturn: true,
+      );
+      return;
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final choice = await showModalBottomSheet<_LectureStartChoice>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'إنشاء محاضرة',
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 14),
+              Card(
+                margin: EdgeInsets.zero,
+                color: colors.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: colors.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: ListTile(
+                  key: const ValueKey('start-default-lecture'),
+                  leading: AppIconTile(
+                    size: 42,
+                    radius: 12,
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                    icon: const Icon(Icons.qr_code_2_rounded),
+                  ),
+                  title: Text(
+                    'المحاضرة الافتراضية',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'الفئة ${nextLecture.group} · ${nextLecture.slot.kind.label} · المحاضرة ${nextLecture.slot.lectureNumber} · الأسبوع ${nextLecture.slot.weekNumber}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimaryContainer.withValues(alpha: 0.85),
+                      fontFeatures: AppTheme.tabular,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_left_rounded,
+                    color: colors.onPrimaryContainer,
+                  ),
+                  onTap: () => Navigator.of(sheetContext)
+                      .pop(_LectureStartChoice.defaultLecture),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  key: const ValueKey('start-other-lecture'),
+                  leading: AppIconTile(
+                    size: 42,
+                    radius: 12,
+                    backgroundColor: colors.secondaryContainer,
+                    foregroundColor: colors.onSecondaryContainer,
+                    icon: const Icon(Icons.tune_rounded),
+                  ),
+                  title: const Text('محاضرة أخرى'),
+                  subtitle: const Text('اختيار فئة ونوع محاضرة من جدول الفصل'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => Navigator.of(sheetContext)
+                      .pop(_LectureStartChoice.otherLecture),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case _LectureStartChoice.defaultLecture:
+        await _startDefaultLecture(nextLecture);
+      case _LectureStartChoice.otherLecture:
+        await _open(
+          TeacherLectureScreen(
+            api: widget.api,
+            teacher: widget.user,
+            allowEarlyLectures: true,
+          ),
+          refreshScheduleOnReturn: true,
+        );
+    }
+  }
+
+  Future<void> _startDefaultLecture(PlannedLecture lecture) async {
+    if (_startingLecture || _signingOut) return;
+    setState(() => _startingLecture = true);
+    try {
+      final session = await widget.api.startPlannedLecture(
+        teacher: widget.user,
+        lectureId: lecture.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _schedule = _schedule?.withLectureStatus(
+          lecture.id,
+          PlannedLectureStatus.started,
+        );
+      });
+      await _open(
+        TeacherLectureScreen(
+          api: widget.api,
+          teacher: widget.user,
+          initialSession: session,
+        ),
+        refreshScheduleOnReturn: true,
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+        unawaited(_prepareSchedule());
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تعذّر بدء المحاضرة. حاول مرة أخرى.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _startingLecture = false);
+    }
+  }
+
+  Future<void> _skipNextLecture(PlannedLecture lecture) async {
+    if (_skippingLecture || _signingOut) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        alignment: Alignment.center,
+        actionsAlignment: MainAxisAlignment.center,
+        scrollable: true,
+        title: const Text('تخطي المحاضرة', textAlign: TextAlign.center),
+        content: Text(
+          '${lecture.title}\nالفئة ${lecture.group}',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.burgundy,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('تخطّي'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _skippingLecture) return;
+    setState(() => _skippingLecture = true);
+    try {
+      await widget.api.skipPlannedLecture(
+        teacher: widget.user,
+        lectureId: lecture.id,
+      );
+      if (mounted) {
+        setState(() {
+          _schedule = _schedule?.withLectureStatus(
+            lecture.id,
+            PlannedLectureStatus.skipped,
+          );
+        });
+        unawaited(_prepareSchedule());
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiException ? error.message : 'تعذّر تخطي المحاضرة.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _skippingLecture = false);
     }
   }
 
@@ -298,46 +534,64 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     child: const Icon(Icons.notifications_outlined),
   );
 
-  void _open(Widget screen, {bool fromDrawer = false}) {
+  Future<void> _open(
+    Widget screen, {
+    bool fromDrawer = false,
+    bool refreshScheduleOnReturn = false,
+  }) async {
     final navigator = Navigator.of(context);
     if (fromDrawer) navigator.pop();
-    navigator.push(MaterialPageRoute<void>(builder: (context) => screen));
+    await navigator.push(MaterialPageRoute<void>(builder: (context) => screen));
+    if (mounted && refreshScheduleOnReturn) {
+      unawaited(_prepareSchedule());
+    }
   }
 
-  void _openSemester({bool fromDrawer = false}) => _open(
-    TeacherSemesterScreen(api: widget.api, teacher: widget.user),
-    fromDrawer: fromDrawer,
+  void _openSemester({bool fromDrawer = false}) => unawaited(
+    _open(
+      TeacherSemesterScreen(api: widget.api, teacher: widget.user),
+      fromDrawer: fromDrawer,
+      refreshScheduleOnReturn: true,
+    ),
   );
 
   Widget _shortcut({
     required Widget icon,
     required String label,
     required VoidCallback onTap,
+    required Color iconBackground,
+    required Color iconForeground,
     String? tooltip,
   }) {
+    final theme = Theme.of(context);
     final card = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 96),
+          constraints: const BoxConstraints(minHeight: 112),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconTheme.merge(
-                  data: IconThemeData(
-                    color: Theme.of(context).brightness == Brightness.light
-                        ? AppTheme.petrol
-                        : Theme.of(context).colorScheme.primary,
-                  ),
-                  child: icon,
+                AppIconTile(
+                  size: 42,
+                  radius: 12,
+                  backgroundColor: iconBackground,
+                  foregroundColor: iconForeground,
+                  icon: icon,
                 ),
-                const SizedBox(height: 8),
-                Text(label),
+                const SizedBox(height: 14),
+                Text(
+                  label,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
           ),
@@ -352,56 +606,89 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final user = widget.user;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final name = user.fullName?.trim();
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final subject = user.subjectName?.trim();
+    final nextLecture = _nextPlannedLecture();
 
     return Scaffold(
-      backgroundColor: dark ? colors.surface : AppTheme.dustyPink,
       onDrawerChanged: (open) {
         if (open) unawaited(_refreshVisits());
       },
       drawer: Drawer(
-        shape: const RoundedRectangleBorder(),
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
             children: [
-              Padding(
-                padding: AppTheme.contentPadding,
-                child: Text(
-                  'القائمة الجانبية',
-                  style: theme.textTheme.titleLarge,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'القائمة الجانبية',
+                            style: theme.textTheme.titleLarge,
+                          ),
+                          if (subject != null && subject.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              subject,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      leading: const Icon(Icons.calendar_month_outlined),
+                      title: const Text('جدول الفصل'),
+                      onTap: () => _openSemester(fromDrawer: true),
+                    ),
+                    ListTile(
+                      key: const ValueKey('teacher-visit-inbox'),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      leading: _visitBadge(),
+                      title: const Text('طلاب من فئة أخرى'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        unawaited(_openVisits());
+                      },
+                    ),
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      leading: const Icon(Icons.person_outline_rounded),
+                      title: const Text('الملف الشخصي'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        widget.onOpenProfile();
+                      },
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.calendar_month_outlined),
-                title: const Text('جدول الفصل'),
-                onTap: () => _openSemester(fromDrawer: true),
-              ),
-              ListTile(
-                key: const ValueKey('teacher-visit-inbox'),
-                leading: _visitBadge(),
-                title: const Text('طلاب من فئة أخرى'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  unawaited(_openVisits());
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('الملف الشخصي'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  widget.onOpenProfile();
-                },
-              ),
-              const Divider(height: 1),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
                   child: SignOutButton(onSignOut: _signOut),
                 ),
               ),
@@ -409,20 +696,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           ),
         ),
       ),
-      appBar: AppBar(
-        centerTitle: false,
-        titleSpacing: 0,
-        backgroundColor: dark ? colors.surface : AppTheme.dustyPink,
-        title: Text(
-          name == null || name.isEmpty ? 'المدرّس' : name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      appBar: barcodeAppBar(
         actions: [
           IconButton(
             onPressed: widget.onOpenProfile,
             tooltip: 'الملف الشخصي',
-            icon: const Icon(Icons.person_outline),
+            icon: const Icon(Icons.person_outline_rounded),
           ),
         ],
       ),
@@ -430,132 +709,328 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         top: false,
         child: Column(
           children: [
+            const AppDateStrip(),
             if (_showVisitNotice)
               MaterialBanner(
-                content: const Text('لديك طلبات حضور من فئات أخرى.'),
+                backgroundColor: colors.tertiaryContainer,
+                leading: Icon(
+                  Icons.notifications_active_outlined,
+                  color: colors.onTertiaryContainer,
+                ),
+                content: Text(
+                  'لديك طلبات حضور من فئات أخرى.',
+                  style: TextStyle(
+                    color: colors.onTertiaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 actions: [
                   TextButton(onPressed: _openVisits, child: const Text('عرض')),
                 ],
               ),
             Expanded(
-              child: ListView(
-                padding: AppTheme.contentPadding,
-                children: [
-                  if (subject != null && subject.isNotEmpty) ...[
-                    Text(
-                      subject,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Card(
-                    margin: EdgeInsets.zero,
-                    color: AppTheme.petrol,
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => _open(
-                        TeacherLectureScreen(api: widget.api, teacher: user),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Row(
+              child: AppLiquidRefresh(
+                onRefresh: _pullRefresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: AppTheme.contentPadding,
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'إنشاء محاضرة',
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                            if (subject != null && subject.isNotEmpty) ...[
+                              Text(
+                                subject,
+                                style: theme.textTheme.headlineSmall,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            // Primary lecture card with next group & compact skip action inside
+                            Container(
+                              decoration: BoxDecoration(
+                                gradient: petrolHeroGradient(context),
+                                borderRadius: BorderRadius.circular(22),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  onTap: _startingLecture
+                                      ? null
+                                      : () => unawaited(_onTapCreateLecture()),
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: CustomPaint(
+                                          painter:
+                                              QrArchitecturalPatternPainter(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.1,
+                                                ),
+                                                isRtl: isRtl,
+                                              ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(20),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        'إنشاء محاضرة',
+                                                        style: theme
+                                                            .textTheme
+                                                            .titleLarge
+                                                            ?.copyWith(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        nextLecture != null
+                                                            ? 'الفئة ${nextLecture.group}'
+                                                            : 'عرض رمز الحضور',
+                                                        style: theme
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              color: Colors
+                                                                  .white
+                                                                  .withValues(
+                                                                    alpha: 0.9,
+                                                                  ),
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              fontFeatures:
+                                                                  AppTheme
+                                                                      .tabular,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 14),
+                                                const DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    color: AppTheme.coral,
+                                                    borderRadius:
+                                                        BorderRadius.all(
+                                                          Radius.circular(16),
+                                                        ),
+                                                  ),
+                                                  child: SizedBox(
+                                                    width: 52,
+                                                    height: 52,
+                                                    child: Icon(
+                                                      Icons.qr_code_2_rounded,
+                                                      color: Colors.white,
+                                                      size: 28,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (nextLecture != null) ...[
+                                              const SizedBox(height: 14),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      '${nextLecture.slot.kind.label} · المحاضرة ${nextLecture.slot.lectureNumber}',
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: 0.78,
+                                                                ),
+                                                            fontFeatures:
+                                                                AppTheme
+                                                                    .tabular,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  TextButton.icon(
+                                                    key: const ValueKey(
+                                                      'home-skip-lecture',
+                                                    ),
+                                                    style: TextButton.styleFrom(
+                                                      foregroundColor:
+                                                          Colors.white,
+                                                      backgroundColor: Colors
+                                                          .white
+                                                          .withValues(
+                                                            alpha: 0.16,
+                                                          ),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 6,
+                                                          ),
+                                                      minimumSize: const Size(
+                                                        0,
+                                                        34,
+                                                      ),
+                                                      tapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              10,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                    onPressed: _skippingLecture
+                                                        ? null
+                                                        : () =>
+                                                              _skipNextLecture(
+                                                                nextLecture,
+                                                              ),
+                                                    icon: const Icon(
+                                                      Icons.skip_next_rounded,
+                                                      size: 16,
+                                                    ),
+                                                    label: const Text(
+                                                      'تخطي',
+                                                      style: TextStyle(
+                                                        fontSize: 13,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'عرض رمز الحضور',
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AppTheme.coral,
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(14),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Icon(
-                                  Icons.qr_code_2,
-                                  color: Colors.white,
-                                ),
-                              ),
+                            const SizedBox(height: 16),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                const gap = 12.0;
+                                final width = constraints.maxWidth;
+                                final tileWidth =
+                                    width < 260 ? width : (width - gap) / 2;
+                                return Wrap(
+                                  spacing: gap,
+                                  runSpacing: gap,
+                                  children: [
+                                    for (final tile in [
+                                      _shortcut(
+                                        icon: const Icon(Icons.history_rounded),
+                                        label: 'سجل المحاضرات',
+                                        iconBackground: colors.primaryContainer,
+                                        iconForeground:
+                                            colors.onPrimaryContainer,
+                                        onTap: () => unawaited(
+                                          _open(
+                                            TeacherLectureHistoryScreen(
+                                              api: widget.api,
+                                              teacher: user,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      _shortcut(
+                                        icon: const Icon(
+                                          Icons.table_chart_outlined,
+                                        ),
+                                        label: 'جداول الفئات',
+                                        iconBackground: colors.primaryContainer,
+                                        iconForeground:
+                                            colors.onPrimaryContainer,
+                                        onTap: () => unawaited(
+                                          _open(
+                                            GroupAttendanceScreen(
+                                              api: widget.api,
+                                              teacher: user,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      _shortcut(
+                                        icon: const Icon(
+                                          Icons.calendar_month_outlined,
+                                        ),
+                                        label: 'جدول الفصل',
+                                        iconBackground:
+                                            colors.secondaryContainer,
+                                        iconForeground:
+                                            colors.onSecondaryContainer,
+                                        onTap: _openSemester,
+                                      ),
+                                      _shortcut(
+                                        icon: _visitBadge(),
+                                        label: 'طلاب من فئة أخرى',
+                                        iconBackground:
+                                            colors.tertiaryContainer,
+                                        iconForeground:
+                                            colors.onTertiaryContainer,
+                                        onTap: _openVisits,
+                                        tooltip: 'طلبات الحضور',
+                                      ),
+                                    ])
+                                      SizedBox(width: tileWidth, child: tile),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 12.0;
-                      final width = constraints.maxWidth;
-                      final tileWidth = width < 260 ? width : (width - gap) / 2;
-                      return Wrap(
-                        spacing: gap,
-                        runSpacing: gap,
-                        children: [
-                          for (final tile in [
-                            _shortcut(
-                              icon: const Icon(Icons.history),
-                              label: 'سجل المحاضرات',
-                              onTap: () => _open(
-                                TeacherLectureHistoryScreen(
-                                  api: widget.api,
-                                  teacher: user,
-                                ),
-                              ),
-                            ),
-                            _shortcut(
-                              icon: const Icon(Icons.table_chart_outlined),
-                              label: 'جداول الفئات',
-                              onTap: () => _open(
-                                GroupAttendanceScreen(
-                                  api: widget.api,
-                                  teacher: user,
-                                ),
-                              ),
-                            ),
-                            _shortcut(
-                              icon: const Icon(Icons.calendar_month_outlined),
-                              label: 'جدول الفصل',
-                              onTap: _openSemester,
-                            ),
-                            _shortcut(
-                              icon: _visitBadge(),
-                              label: 'طلاب من فئة أخرى',
-                              onTap: _openVisits,
-                              tooltip: 'طلبات الحضور',
-                            ),
-                          ])
-                            SizedBox(width: tileWidth, child: tile),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  SignOutButton(onSignOut: _signOut),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
+        ),
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Align(
+                heightFactor: 1,
+                alignment: AlignmentDirectional.centerStart,
+                child: SignOutButton(onSignOut: _signOut),
+              ),
+            ),
+          ),
         ),
       ),
     );

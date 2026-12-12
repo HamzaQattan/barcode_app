@@ -4,6 +4,7 @@ import '../../services/api_exception.dart';
 import '../../services/demo_student_roster.dart';
 import '../../utils/validators.dart';
 import '../../widgets/account_form_section.dart';
+import '../../widgets/app_chrome.dart';
 import '../../widgets/password_field.dart';
 
 typedef StudentRegistration = Future<void> Function({
@@ -67,61 +68,85 @@ class _StudentRegisterScreenState extends State<StudentRegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return PopScope(
       canPop: !_submitting,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            widget.demo ? 'إنشاء حساب طالب تجريبي' : 'إنشاء حساب طالب',
-          ),
-        ),
+        appBar: barcodeAppBar(),
         body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  AccountFormSection(
-                    title: 'القيد الجامعي',
-                    children: [
-                      const Text(
-                        'يعتمد حسابك الاسم والسنة والفئة من قائمة إدارة القسم.',
-                      ),
-                      TextFormField(
-                        controller: _universityNumber,
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'الرقم الجامعي',
-                        ),
-                        validator: Validators.universityNumber,
-                      ),
-                      if (widget.demo)
-                        Text(
-                          'جرّب الرقم ${demoStudentRoster.keys.first} من القائمة التجريبية.',
-                        ),
-                    ],
-                  ),
-                  AccountFormSection(
-                    title: 'بيانات الدخول',
-                    children: [
-                      PasswordField(
-                        controller: _password,
-                        validator: Validators.newPassword,
-                      ),
-                    ],
-                  ),
-                  FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: const Text('إنشاء الحساب'),
-                  ),
-                ],
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppScreenHeader(
+                title: widget.demo ? 'إنشاء حساب طالب تجريبي' : 'إنشاء حساب طالب',
               ),
-            ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Form(
+                      key: _formKey,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 16,
+                          children: [
+                            AccountFormSection(
+                              title: 'القيد الجامعي',
+                              children: [
+                                Text(
+                                  'يعتمد حسابك الاسم والسنة والفئة من قائمة إدارة القسم.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                TextFormField(
+                                  controller: _universityNumber,
+                                  keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.next,
+                                  textDirection: TextDirection.ltr,
+                                  decoration: const InputDecoration(
+                                    labelText: 'الرقم الجامعي',
+                                  ),
+                                  validator: Validators.universityNumber,
+                                ),
+                                if (widget.demo)
+                                  Text(
+                                    'جرّب الرقم ${demoStudentRoster.keys.first} من القائمة التجريبية.',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            AccountFormSection(
+                              title: 'بيانات الدخول',
+                              children: [
+                                PasswordField(
+                                  controller: _password,
+                                  validator: Validators.newPassword,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            FilledButton(
+                              onPressed: _submitting ? null : _submit,
+                              child: const Text('إنشاء الحساب'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

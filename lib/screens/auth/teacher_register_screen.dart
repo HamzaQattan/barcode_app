@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../widgets/account_form_section.dart';
-import '../../utils/validators.dart';
-import '../../widgets/password_field.dart';
 import '../../services/api_exception.dart';
 import '../../services/mock_attendance_api.dart';
+import '../../utils/validators.dart';
+import '../../widgets/account_form_section.dart';
+import '../../widgets/app_chrome.dart';
+import '../../widgets/password_field.dart';
 
 typedef TeacherRegistration = Future<void> Function({
   required String fullName,
@@ -82,82 +83,103 @@ class _TeacherRegisterScreenState extends State<TeacherRegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return PopScope(
       canPop: !_submitting,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('إنشاء حساب مدرس'),
-        ),
+        appBar: barcodeAppBar(),
         body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AccountFormSection(
-                    title: 'البيانات الشخصية',
-                    children: [
-                      TextFormField(
-                        controller: _fullName,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'الاسم الكامل',
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AppScreenHeader(title: 'إنشاء حساب مدرس'),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Form(
+                      key: _formKey,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AccountFormSection(
+                              title: 'البيانات الشخصية',
+                              children: [
+                                TextFormField(
+                                  controller: _fullName,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: 'الاسم الكامل',
+                                  ),
+                                  validator: Validators.fullName,
+                                ),
+                                TextFormField(
+                                  controller: _email,
+                                  textInputAction: TextInputAction.next,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textDirection: TextDirection.ltr,
+                                  decoration: const InputDecoration(
+                                    labelText: 'البريد الإلكتروني',
+                                  ),
+                                  validator: Validators.email,
+                                ),
+                                TextFormField(
+                                  controller: _username,
+                                  textInputAction: TextInputAction.next,
+                                  autocorrect: false,
+                                  textDirection: TextDirection.ltr,
+                                  decoration: const InputDecoration(
+                                    labelText: 'اسم المستخدم',
+                                  ),
+                                  validator: Validators.newUsername,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            AccountFormSection(
+                              title: 'بيانات الدخول',
+                              children: [
+                                PasswordField(
+                                  controller: _password,
+                                  validator: Validators.newPassword,
+                                ),
+                                PasswordField(
+                                  controller: _code,
+                                  label: 'رمز إنشاء حساب المدرّس',
+                                  validator: (value) =>
+                                      (value ?? '').trim().isEmpty
+                                      ? 'أدخل الرمز الذي أصدره القسم'
+                                      : null,
+                                ),
+                                if (widget.demo)
+                                  Text(
+                                    'رمز التجربة ${MockAttendanceApi.demoTeacherEnrollmentCode}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 22),
+                            FilledButton(
+                              onPressed: _submitting ? null : _submit,
+                              child: const Text('إنشاء الحساب'),
+                            ),
+                          ],
                         ),
-                        validator: Validators.fullName,
                       ),
-                      TextFormField(
-                        controller: _email,
-                        textInputAction: TextInputAction.next,
-                        keyboardType: TextInputType.emailAddress,
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني',
-                        ),
-                        validator: Validators.email,
-                      ),
-                      TextFormField(
-                        controller: _username,
-                        textInputAction: TextInputAction.next,
-                        autocorrect: false,
-                        textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'اسم المستخدم',
-                        ),
-                        validator: Validators.newUsername,
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  AccountFormSection(
-                    title: 'بيانات الدخول',
-                    children: [
-                      PasswordField(
-                        controller: _password,
-                        validator: Validators.newPassword,
-                      ),
-                      PasswordField(
-                        controller: _code,
-                        label: 'رمز إنشاء حساب المدرّس',
-                        validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'أدخل الرمز الذي أصدره القسم'
-                            : null,
-                      ),
-                      if (widget.demo)
-                        const Text(
-                          'رمز التجربة ${MockAttendanceApi.demoTeacherEnrollmentCode}',
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: const Text('إنشاء الحساب'),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

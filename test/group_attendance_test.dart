@@ -4,9 +4,11 @@ import 'package:barcode_app_mywork/models/group_attendance_table.dart';
 import 'package:barcode_app_mywork/models/lecture_session.dart';
 import 'package:barcode_app_mywork/models/user.dart';
 import 'package:barcode_app_mywork/screens/teacher/teacher_home_screen.dart';
+import 'package:barcode_app_mywork/widgets/app_chrome.dart';
 import 'package:barcode_app_mywork/services/api_exception.dart';
 import 'package:barcode_app_mywork/services/mock_attendance_api.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const teacher = User(id: 'teacher-table');
@@ -207,10 +209,28 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('طلبات الحضور').last);
     await tester.pumpAndSettle();
-    expect(find.text('الفئة الأصلية 2'), findsOneWidget);
-    expect(find.text('حضر مع الفئة 1 · الأسبوع 3'), findsOneWidget);
+    expect(find.text('طلبات الحضور من غير فئة'), findsOneWidget);
+    expect(find.text('فئة الطالب'), findsOneWidget);
+    expect(find.text('الفئة التي حضر بها'), findsOneWidget);
+    expect(find.text(formatNumericDate(now)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('قبول الطلب'));
+    // First swipe (even a long drag) stops open revealing both accept & reject.
+    await tester.timedDrag(
+      find.text('ضوء القمر'),
+      const Offset(-450, 0),
+      const Duration(milliseconds: 250),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('قبول'), findsOneWidget);
+    expect(find.text('رفض'), findsOneWidget);
+    expect(find.text('ضوء القمر'), findsOneWidget);
+
+    // Second swipe accepts the visit request.
+    await tester.timedDrag(
+      find.byType(Slidable),
+      const Offset(-450, 0),
+      const Duration(milliseconds: 250),
+    );
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();

@@ -10,6 +10,8 @@ import '../../models/user.dart';
 import '../../services/api_exception.dart';
 import '../../services/attendance_api.dart';
 import '../../services/mock_attendance_api.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_chrome.dart';
 import 'teacher_attendance_screen.dart';
 
 class TeacherLectureScreen extends StatefulWidget {
@@ -20,6 +22,7 @@ class TeacherLectureScreen extends StatefulWidget {
     this.initialSession,
     this.clock = DateTime.now,
     this.isDemoPreview = false,
+    this.allowEarlyLectures = false,
   });
 
   final AttendanceApi api;
@@ -27,6 +30,7 @@ class TeacherLectureScreen extends StatefulWidget {
   final LectureSession? initialSession;
   final DateTime Function() clock;
   final bool isDemoPreview;
+  final bool allowEarlyLectures;
 
   @override
   State<TeacherLectureScreen> createState() => _TeacherLectureScreenState();
@@ -192,21 +196,26 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
   @override
   Widget build(BuildContext context) {
     final session = _session;
+    final headerTitle = session == null
+        ? (widget.allowEarlyLectures ? 'محاضرة أخرى' : 'إنشاء محاضرة')
+        : (widget.isDemoPreview ? 'معاينة الباركود' : 'رمز الحضور');
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          session == null
-              ? 'إنشاء محاضرة'
-              : (widget.isDemoPreview ? 'معاينة الباركود' : 'رمز الحضور'),
-        ),
-      ),
+      appBar: barcodeAppBar(),
       body: SafeArea(
         top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: session == null ? _buildForm() : _buildQr(session),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppScreenHeader(title: headerTitle),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 500),
+                  child: session == null ? _buildForm() : _buildQr(session),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -215,18 +224,15 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
   Widget _buildForm() {
     final schedule = _schedule;
     if (_scheduleError case final error?) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              error is ApiException ? error.message : 'تعذّر تحميل جدول الفصل.',
-            ),
-            TextButton(
-              onPressed: _loadSchedule,
-              child: const Text('إعادة المحاولة'),
-            ),
-          ],
+      return AppStatePlaceholder(
+        icon: Icons.calendar_today_outlined,
+        message: error is ApiException
+            ? error.message
+            : 'تعذّر تحميل جدول الفصل.',
+        isError: true,
+        action: TextButton(
+          onPressed: _loadSchedule,
+          child: const Text('إعادة المحاولة'),
         ),
       );
     }
@@ -244,15 +250,23 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
     final now = widget.clock();
     final week = schedule.teachingWeekAt(now);
     final currentWeek =
-        schedule.lectures.any(
-          (item) => item.slot.weekNumber == week,
-        )
+        schedule.lectures.any((item) => item.slot.weekNumber == week)
         ? week
         : null;
     final next = group == null || kind == null
         ? null
+        : widget.allowEarlyLectures
+        ? schedule.nextPlannedLecture(now, group: group, kind: kind)
         : schedule.nextLecture(now, group: group, kind: kind);
-    final previewSample = currentWeek == null && widget.api is MockAttendanceApi
+    final displayWeek = next?.slot.weekNumber ?? currentWeek;
+    final matchedEarly =
+        widget.allowEarlyLectures &&
+        next != null &&
+        next.slot.weekNumber != currentWeek;
+    final previewSample =
+        !widget.allowEarlyLectures &&
+            currentWeek == null &&
+            widget.api is MockAttendanceApi
         ? schedule.lectures
               .where(
                 (item) =>
@@ -261,15 +275,16 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
               )
               .firstOrNull
         : null;
+
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       children: [
         Card(
           margin: EdgeInsets.zero,
-          elevation: 0,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(18),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<String>(
                   key: ValueKey(group),
@@ -286,7 +301,7 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                       ? null
                       : (value) => setState(() => _group = value),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<LectureKind>(
                   key: ValueKey(kind),
                   initialValue: kind,
@@ -307,9 +322,10 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
         ),
         const SizedBox(height: 16),
         _lectureSummary(
-          currentWeek,
+          displayWeek,
           next,
           selectionComplete: group != null && kind != null,
+          matchedEarly: matchedEarly,
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
@@ -321,11 +337,11 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                     lectureId: next.id,
                   ),
                 ),
-          icon: const Icon(Icons.qr_code),
+          icon: const Icon(Icons.qr_code_rounded),
           label: const Text('إظهار رمز الحضور'),
         ),
         if (previewSample != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy
                 ? null
@@ -342,27 +358,34 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
     int? week,
     PlannedLecture? next, {
     required bool selectionComplete,
+    bool matchedEarly = false,
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final slot = next?.slot;
     final detail = slot != null
         ? '${slot.kind.label} · المحاضرة ${slot.lectureNumber}'
-        : (selectionComplete && week != null ? 'لا توجد محاضرة متاحة.' : null);
+        : (selectionComplete && (week != null || widget.allowEarlyLectures)
+              ? 'لا توجد محاضرة متاحة.'
+              : null);
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
       color: colors.primaryContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colors.primary.withValues(alpha: 0.16)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 16, 17),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 54),
           child: Row(
             children: [
               Expanded(
                 child: AnimatedSize(
                   alignment: AlignmentDirectional.centerStart,
-                  duration: const Duration(milliseconds: 160),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,14 +396,31 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                             : 'الأسبوع $week',
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: AppTheme.tabular,
                         ),
                       ),
                       if (detail != null) ...[
                         const SizedBox(height: 4),
                         Text(
                           detail,
-                          style: TextStyle(color: colors.onPrimaryContainer),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onPrimaryContainer.withValues(
+                              alpha: 0.88,
+                            ),
+                            fontFeatures: AppTheme.tabular,
+                          ),
+                        ),
+                      ],
+                      if (matchedEarly) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'تُطابَق تلقائياً مع جدول الفصل وتُسجَّل منتهية',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onPrimaryContainer.withValues(
+                              alpha: 0.78,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -388,9 +428,12 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Icon(
-                Icons.event_available_outlined,
-                color: colors.onPrimaryContainer,
+              AppIconTile(
+                size: 44,
+                radius: 12,
+                backgroundColor: colors.primary.withValues(alpha: 0.14),
+                foregroundColor: colors.onPrimaryContainer,
+                icon: const Icon(Icons.event_available_outlined),
               ),
             ],
           ),
@@ -404,22 +447,31 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
     final colors = theme.colorScheme;
     final now = widget.clock();
     final subject = widget.teacher.subjectName ?? _schedule?.subjectName;
-    final errorStyle = OutlinedButton.styleFrom(foregroundColor: colors.error);
-    return ListView(
+    final errorStyle = OutlinedButton.styleFrom(
+      foregroundColor: colors.error,
+      side: BorderSide(color: colors.error.withValues(alpha: 0.45)),
+    );
+    // Keep 24px outer + 16px card horizontal padding so narrow 260px displays
+    // keep a full 180x180 scannable QR code.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         if (widget.isDemoPreview)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               'رمز تجريبي للمعاينة',
-              style: theme.textTheme.bodyMedium,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
         Card(
           margin: EdgeInsets.zero,
-          elevation: 0,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -436,37 +488,49 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                 Text(
                   session.title,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 if (session.isEnded)
                   _status(
                     session.endPendingSync
                         ? 'أُنهيت المحاضرة على هذا الجهاز. بانتظار المزامنة.'
                         : 'انتهت المحاضرة',
+                    icon: Icons.event_busy_outlined,
                   )
                 else if (_ending)
-                  _status('جارٍ إنهاء المحاضرة…')
+                  _status(
+                    'جارٍ إنهاء المحاضرة…',
+                    icon: Icons.hourglass_top_rounded,
+                  )
                 else if (session.fromOfflineCache)
-                  _status('آخر حالة محفوظة. حدّث الحالة لعرض الرمز.')
+                  _status(
+                    'آخر حالة محفوظة. حدّث الحالة لعرض الرمز.',
+                    icon: Icons.cloud_off_outlined,
+                  )
                 else if (session.qr.isExpiredAt(now))
-                  _status('انتهت صلاحية الرمز')
+                  _status(
+                    'انتهت صلاحية الرمز',
+                    icon: Icons.timer_off_outlined,
+                  )
                 else
                   _activeQr(session, now),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: 8,
+          spacing: 10,
           runSpacing: 8,
           children: [
             if (!session.isEnded && session.fromOfflineCache)
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _refreshStoredSession(session),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded),
                 label: const Text('تحديث حالة المحاضرة'),
               )
             else if (!session.isEnded)
@@ -479,7 +543,7 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                           sessionId: session.id,
                         ),
                       ),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded),
                 label: const Text('تجديد الرمز'),
               ),
             FilledButton.icon(
@@ -492,12 +556,12 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
                   ),
                 ),
               ),
-              icon: const Icon(Icons.people_outline),
+              icon: const Icon(Icons.people_outline_rounded),
               label: const Text('عرض الحاضرين'),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (!session.isEnded)
           Center(
             child: OutlinedButton(
@@ -513,14 +577,40 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
               child: const Text('إعادة محاولة المزامنة'),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _status(String message) => Semantics(
-    liveRegion: true,
-    child: Text(message, textAlign: TextAlign.center),
-  );
+  Widget _status(String message, {required IconData icon}) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Column(
+          children: [
+            AppIconTile(
+              size: 52,
+              radius: 16,
+              backgroundColor: colors.surfaceContainer,
+              foregroundColor: colors.onSurfaceVariant,
+              icon: Icon(icon, size: 26),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _refreshStoredSession(LectureSession session) =>
       _updateSession(() async {
@@ -548,31 +638,67 @@ class _TeacherLectureScreenState extends State<TeacherLectureScreen> {
     return Column(
       children: [
         LayoutBuilder(
-          builder: (context, constraints) => QrImageView(
-            key: ValueKey(session.qr.token),
-            data: session.qr.encode(),
-            size: math.min(234, constraints.maxWidth),
-            backgroundColor: Colors.white,
-            semanticsLabel: 'رمز حضور المحاضرة',
-          ),
+          builder: (context, constraints) {
+            final size = math.min(234.0, constraints.maxWidth);
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: QrImageView(
+                key: ValueKey(session.qr.token),
+                data: session.qr.encode(),
+                size: size,
+                backgroundColor: Colors.white,
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square,
+                  color: AppTheme.petrolDeep,
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: Color(0xFF0E1D23),
+                ),
+                semanticsLabel: 'رمز حضور المحاضرة',
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(12),
             color: colors.primaryContainer,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text.rich(
-              TextSpan(
-                text: 'الوقت المتبقي  ',
-                children: [TextSpan(text: '\u2066$count\u2069')],
-              ),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: colors.onPrimaryContainer,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 16,
+                  color: colors.onPrimaryContainer,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'الوقت المتبقي  ',
+                      children: [
+                        TextSpan(
+                          text: '\u2066$count\u2069',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: AppTheme.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onPrimaryContainer,
+                      fontFeatures: AppTheme.tabular,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

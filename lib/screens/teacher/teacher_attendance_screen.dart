@@ -8,6 +8,7 @@ import '../../models/user.dart';
 import '../../services/api_exception.dart';
 import '../../services/attendance_api.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_chrome.dart';
 import 'teacher_attendance_edit_screen.dart';
 
 class TeacherAttendanceScreen extends StatefulWidget {
@@ -94,53 +95,57 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     final records = _records;
     final error = _error;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('الحاضرون'),
+      appBar: barcodeAppBar(
         actions: [
           IconButton(
             onPressed: _openVisits,
             icon: const Icon(Icons.notifications_outlined),
             tooltip: 'طلبات الحضور',
           ),
-          IconButton(
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'تحديث الحاضرين',
-          ),
         ],
       ),
-      body: records == null && error == null
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              top: false,
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverPadding(
-                      padding: AppTheme.contentPadding,
-                      sliver: SliverMainAxisGroup(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppScreenHeader(title: 'الحاضرون'),
+            Expanded(
+              child: records == null && error == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : AppLiquidRefresh(
+                      onRefresh: _refresh,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
-                          SliverToBoxAdapter(
-                            child: _summary(context, records, error),
-                          ),
-                          if (records != null && records.isNotEmpty)
-                            SliverList.builder(
-                              itemCount: records.length,
-                              itemBuilder: (context, index) => _attendanceRow(
-                                context,
-                                records[index],
-                                index,
-                              ),
+                          SliverPadding(
+                            padding: AppTheme.contentPadding,
+                            sliver: SliverMainAxisGroup(
+                              slivers: [
+                                SliverToBoxAdapter(
+                                  child: _summary(context, records, error),
+                                ),
+                                if (records != null && records.isNotEmpty)
+                                  SliverList.builder(
+                                    itemCount: records.length,
+                                    itemBuilder: (context, index) =>
+                                        _attendanceRow(
+                                          context,
+                                          records[index],
+                                          index,
+                                          isLast: index == records.length - 1,
+                                        ),
+                                  ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
             ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -150,31 +155,79 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     String? error,
   ) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.session.title, style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        if (records != null)
-          Text(
-            records.isEmpty
-                ? 'لم يُسجّل حضور أي طالب بعد.'
-                : 'عدد الحاضرين: ${records.length}',
-            style: theme.textTheme.bodyMedium,
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                AppIconTile(
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                  icon: const Icon(Icons.people_outline_rounded),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.session.title,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      if (records != null)
+                        Text(
+                          records.isEmpty
+                              ? 'لم يُسجّل حضور أي طالب بعد.'
+                              : 'عدد الحاضرين: ${records.length}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontFeatures: AppTheme.tabular,
+                          ),
+                        ),
+                      if (error != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          error,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (records != null && records.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  Text(
+                    '${records.length}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: colors.primary,
+                      fontFeatures: AppTheme.tabular,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        if (error != null)
-          Text(error, style: TextStyle(color: theme.colorScheme.error)),
+        ),
         if (records != null && records.isNotEmpty) ...[
           const SizedBox(height: 16),
           DecoratedBox(
             decoration: const BoxDecoration(
               color: AppTheme.petrol,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: DefaultTextStyle.merge(
               style: const TextStyle(
                 color: Colors.white,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
               ),
               child: const _AttendanceColumns(
                 name: 'الطالب',
@@ -191,9 +244,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   Widget _attendanceRow(
     BuildContext context,
     AttendanceRecord record,
-    int index,
-  ) {
-    final colors = Theme.of(context).colorScheme;
+    int index, {
+    required bool isLast,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final group = record.groupNumber;
     final scannedAt = record.scannedAt;
     final time = scannedAt == null
@@ -201,20 +256,42 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         : MaterialLocalizations.of(context).formatTimeOfDay(
             TimeOfDay.fromDateTime(scannedAt.toLocal()),
           );
+    final isVisitor = group != null && !widget.session.groups.contains(group);
     final details = group == null
         ? '—'
-        : widget.session.groups.contains(group)
-        ? 'الفئة $group'
-        : 'الفئة $group · حضر مع فئة أخرى';
+        : isVisitor
+        ? 'الفئة $group · حضر مع فئة أخرى'
+        : 'الفئة $group';
 
-    return ColoredBox(
-      color: index.isEven
-          ? colors.surfaceContainerLow
-          : colors.surfaceContainer,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: index.isEven
+            ? colors.surfaceContainerLow
+            : colors.surfaceContainer,
+        border: Border(
+          left: BorderSide(color: colors.outlineVariant),
+          right: BorderSide(color: colors.outlineVariant),
+          bottom: BorderSide(color: colors.outlineVariant),
+        ),
+        borderRadius: isLast
+            ? const BorderRadius.vertical(bottom: Radius.circular(16))
+            : null,
+      ),
       child: _AttendanceColumns(
         name: record.fullName,
         group: details,
         time: time,
+        nameStyle: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        groupStyle: theme.textTheme.bodySmall?.copyWith(
+          color: isVisitor ? colors.secondary : colors.onSurfaceVariant,
+          fontWeight: isVisitor ? FontWeight.w600 : FontWeight.w400,
+        ),
+        timeStyle: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontFeatures: AppTheme.tabular,
+        ),
       ),
     );
   }
@@ -225,22 +302,28 @@ class _AttendanceColumns extends StatelessWidget {
     required this.name,
     required this.group,
     required this.time,
+    this.nameStyle,
+    this.groupStyle,
+    this.timeStyle,
   });
 
   final String name;
   final String group;
   final String time;
+  final TextStyle? nameStyle;
+  final TextStyle? groupStyle;
+  final TextStyle? timeStyle;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     child: Row(
       children: [
-        Expanded(flex: 3, child: Text(name)),
+        Expanded(flex: 3, child: Text(name, style: nameStyle)),
         const SizedBox(width: 8),
-        Expanded(flex: 2, child: Text(group)),
+        Expanded(flex: 2, child: Text(group, style: groupStyle)),
         const SizedBox(width: 8),
-        Expanded(flex: 2, child: Text(time)),
+        Expanded(flex: 2, child: Text(time, style: timeStyle)),
       ],
     ),
   );

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api_exception.dart';
 import '../../utils/validators.dart';
 import '../../widgets/password_field.dart';
-import '../../services/api_exception.dart';
 import 'login_layout.dart';
 import 'teacher_register_screen.dart';
 
@@ -65,8 +65,12 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return LoginLayout(
       title: 'دخول المدرّس',
+      subtitle: 'إدارة المحاضرات ومتابعة الحضور',
+      icon: Icons.school_outlined,
       formKey: _formKey,
       children: [
         TextFormField(
@@ -79,17 +83,24 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
           ),
           validator: Validators.username,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         PasswordField(
           controller: _password,
           validator: Validators.loginPassword,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         FilledButton.icon(
           onPressed: _submitting ? null : _submit,
-          icon: const Icon(Icons.login),
+          icon: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.login_rounded),
           label: const Text('تسجيل الدخول'),
         ),
+        const SizedBox(height: 8),
         TextButton(
           onPressed: _submitting
               ? null
@@ -104,11 +115,14 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
           child: const Text('إنشاء حساب مدرس'),
         ),
         if (!widget.demo)
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
             child: Text(
               'تحتاج إلى رمز من القسم عند إنشاء حساب المدرّس.',
               textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
       ],

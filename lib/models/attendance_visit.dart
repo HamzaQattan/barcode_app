@@ -8,6 +8,7 @@ class AttendanceVisit {
     this.originalGroupNumber,
     this.attendedGroupNumber,
     this.weekNumber,
+    this.lectureDate,
   });
 
   final int sessionId;
@@ -16,4 +17,5 @@ class AttendanceVisit {
   final String? originalGroupNumber;
   final String? attendedGroupNumber;
   final int? weekNumber;
+  final DateTime? lectureDate;
 }

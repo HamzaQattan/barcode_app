@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../widgets/app_chrome.dart';
 import 'hanoi_game.dart';
 import 'puzzle_style.dart';
 import 'puzzle_support.dart';
@@ -67,8 +68,7 @@ class _HanoiScreenState extends State<HanoiScreen> {
   Widget build(BuildContext context) {
     const style = PuzzleStyle.hanoi;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('برج هانوي'),
+      appBar: barcodeAppBar(
         actions: [
           IconButton(
             tooltip: 'طريقة اللعب',
@@ -89,6 +89,8 @@ class _HanoiScreenState extends State<HanoiScreen> {
       ),
       body: PuzzleStage(
         style: style,
+        title: 'برج هانوي',
+        celebrate: _game.isWon,
         children: [
           PuzzleBanner(
             style: style,

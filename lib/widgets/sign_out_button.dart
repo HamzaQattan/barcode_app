@@ -28,9 +28,12 @@ class _SignOutButtonState extends State<SignOutButton> {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
+    final colors = Theme.of(context).colorScheme;
+    return TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: colors.error),
       onPressed: _signingOut ? null : _signOut,
-      child: const Text('تسجيل الخروج'),
+      icon: const Icon(Icons.logout_rounded, size: 19),
+      label: const Text('تسجيل الخروج'),
     );
   }
 }
