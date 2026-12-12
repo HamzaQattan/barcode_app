@@ -1,0 +1,90 @@
+@{
+    ViewData["Title"] = "لوحة رئيس القسم";
+    ViewData["ShowDateStrip"] = true;
+}
+
+<div class="page-container stack-lg">
+    <section class="hero-petrol">
+        <div class="hero-petrol__content row-between">
+            <div>
+                <h1 class="hero-title">إدارة القسم الأكاديمي</h1>
+                <p class="hero-subtitle tabular">
+                    الأسبوع النشط: @ViewBag.ActiveWeek من @ViewBag.TotalWeeks &middot; أيام الدوام: الأحد – الخميس
+                </p>
+            </div>
+            <div class="row-gap">
+                <a asp-controller="Admin" asp-action="Subjects" class="btn-app" style="background: #FFFFFF; color: #0C3A48;">إصدار رمز دعوة</a>
+                <a asp-controller="Admin" asp-action="Devices" class="btn-app btn-app--ghost-light">فك ربط جهاز</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid-4">
+        <div class="app-card">
+            <div class="text-muted" style="font-size: 13.5px; font-weight: 600;">المواد الدراسية</div>
+            <div class="tabular" style="font-size: 28px; font-weight: 800; color: var(--petrol); margin-top: 6px;">@ViewBag.SubjectsCount</div>
+        </div>
+        <div class="app-card">
+            <div class="text-muted" style="font-size: 13.5px; font-weight: 600;">رموز الدعوة المتاحة</div>
+            <div class="tabular" style="font-size: 28px; font-weight: 800; color: var(--success); margin-top: 6px;">@ViewBag.AvailableInvitesCount</div>
+        </div>
+        <div class="app-card">
+            <div class="text-muted" style="font-size: 13.5px; font-weight: 600;">الطلاب المسجّلون</div>
+            <div class="tabular" style="font-size: 28px; font-weight: 800; color: var(--ink); margin-top: 6px;">@ViewBag.StudentsCount</div>
+        </div>
+        <div class="app-card">
+            <div class="text-muted" style="font-size: 13.5px; font-weight: 600;">الأجهزة المرتبطة</div>
+            <div class="tabular" style="font-size: 28px; font-weight: 800; color: var(--coral); margin-top: 6px;">@ViewBag.BoundDevicesCount</div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <a asp-controller="Admin" asp-action="Subjects" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--lg icon-tile--petrol" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">المواد ورموز الدعوة</h2>
+                <p class="shortcut-card__meta">إضافة المواد، تحديد مقاعد المدرّسين، وإصدار أو إعادة إصدار رموز الدعوة أحادية الاستخدام.</p>
+            </div>
+        </a>
+
+        <a asp-controller="Admin" asp-action="Students" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--lg icon-tile--petrol" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">كشوف الطلاب والفئات</h2>
+                <p class="shortcut-card__meta">إدارة القوائم الرسمية حسب السنة والفئة، والتعميم على مواد السنة أو التخصيص لحالات الحمل.</p>
+            </div>
+        </a>
+
+        <a asp-controller="Admin" asp-action="Semester" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--lg icon-tile--coral" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">خطة الفصل الدراسي</h2>
+                <p class="shortcut-card__meta">ضبط تاريخ أول أحد في الفصل، عدد الأسابيع، وحصص العملي والنظري الأسبوعية.</p>
+            </div>
+        </a>
+
+        <a asp-controller="Admin" asp-action="Devices" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--lg icon-tile--burgundy" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" x2="12.01" y1="18" y2="18"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">استعادة أجهزة الطلاب</h2>
+                <p class="shortcut-card__meta">فك ربط الهاتف المقترن بحساب الطالب وإلغاء الجلسات السابقة عند تبديل الجهاز.</p>
+            </div>
+        </a>
+    </div>
+</div>

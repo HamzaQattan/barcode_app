@@ -1,0 +1,57 @@
+﻿@{
+    ViewData["Title"] = "تسجيل مدرّس جديد";
+    ViewData["ScreenHeader"] = "إنشاء حساب مدرّس";
+}
+
+<div class="page-container page-container--narrow">
+    <div class="app-card stack-md">
+        @if (ViewBag.Error != null)
+        {
+            <div class="app-alert app-alert--error" role="alert">@ViewBag.Error</div>
+        }
+
+        <form asp-controller="Account" asp-action="Register" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="form-field">
+                <label for="fullName">الاسم الكامل</label>
+                <input id="fullName" name="fullName" type="text" class="app-input"
+                       value="@ViewBag.FullName" placeholder="مثال: أ. سامر العلي" required />
+            </div>
+
+            <div class="form-field">
+                <label for="email">البريد الإلكتروني الجامعي</label>
+                <input id="email" name="email" type="email" class="app-input ltr"
+                       value="@ViewBag.Email" placeholder="teacher@example.edu" required />
+            </div>
+
+            <div class="form-field">
+                <label for="username">اسم المستخدم</label>
+                <input id="username" name="username" type="text" class="app-input ltr"
+                       value="@ViewBag.Username" placeholder="teacher.name" required />
+            </div>
+
+            <div class="form-field">
+                <label for="password">كلمة المرور</label>
+                <input id="password" name="password" type="password" class="app-input ltr"
+                       placeholder="4 محارف على الأقل" minlength="4" required />
+            </div>
+
+            <div class="form-field">
+                <label for="enrollmentCode">رمز الدعوة الصادر عن القسم</label>
+                <input id="enrollmentCode" name="enrollmentCode" type="text" class="app-input ltr tabular"
+                       value="@ViewBag.EnrollmentCode" placeholder="DEMO-COURSE-01" required />
+                <span class="text-muted" style="font-size: 12.5px;">رموز تجريبية متاحة: <strong class="ltr">DEMO-COURSE-01</strong> أو <strong class="ltr">1215225</strong></span>
+            </div>
+
+            <button type="submit" class="btn-app btn-app--primary" style="width: 100%; margin-top: 6px;">
+                تفعيل الحساب والدخول
+            </button>
+        </form>
+
+        <div style="text-align: center; font-size: 14px;">
+            <span class="text-muted">لديك حساب بالفعل؟</span>
+            <a asp-controller="Account" asp-action="Login" style="color: var(--petrol); font-weight: 700; text-decoration: none; margin-inline-start: 4px;">تسجيل الدخول</a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,179 @@
+﻿@model WebApplicationQR_CodeStudent.Models.TeacherDashboardViewModel
+@{
+    ViewData["Title"] = "لوحة المدرّس";
+    ViewData["ShowDateStrip"] = true;
+    var next = Model.NextPlannedLecture;
+}
+
+<div class="page-container page-container--medium stack-lg">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success" style="margin-bottom: 0;">@TempData["SuccessMessage"]</div>
+    }
+
+    <div>
+        <h1 style="margin: 0 0 4px; font-size: 25px; font-weight: 800;">@Model.SubjectName</h1>
+        <div class="text-muted tabular" style="font-size: 14px;">@Model.StudyYearLabel &middot; الأسبوع @Model.ActiveWeekNumber من @Model.TotalWeeks</div>
+    </div>
+
+    <!-- Primary Create Lecture Card (mirrors Flutter TeacherHomeScreen) -->
+    <section class="hero-petrol" aria-label="إنشاء محاضرة">
+        <div class="hero-petrol__content stack-md">
+            <div class="row-between" style="align-items: flex-start;">
+                <div class="row-gap" style="gap: 14px; align-items: center;">
+                    <span class="icon-tile icon-tile--lg icon-tile--glass" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="6" height="6" x="3" y="3" rx="1"/><rect width="6" height="6" x="15" y="3" rx="1"/><rect width="6" height="6" x="3" y="15" rx="1"/><path d="M15 15h2v2h-2zm4 0h2v2h-2zm-4 4h2v2h-2zm4 0h2v2h-2z"/></svg>
+                    </span>
+                    <div>
+                        <div style="font-size: 20px; font-weight: 800; line-height: 1.25;">إنشاء محاضرة</div>
+                        @if (next != null)
+                        {
+                            <div class="hero-subtitle tabular" style="margin-top: 4px;">
+                                @next.GroupLabel &middot; @next.KindArabic &middot; الأسبوع @next.WeekNumber
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="hero-subtitle" style="margin-top: 4px;">
+                                جميع المحاضرات المجدولة مكتملة — يمكنك بدء محاضرة إضافية
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @if (next != null)
+                {
+                    <button type="button" class="btn-app btn-app--ghost-light"
+                            onclick="window.openAppModal('skip-next-modal')">
+                        تخطي
+                    </button>
+                }
+            </div>
+
+            <div class="row-gap" style="margin-top: 4px;">
+                <button type="button" class="btn-app" style="background: #FFFFFF; color: #0C3A48; min-width: 180px;"
+                        onclick="window.openAppModal('start-choice-modal')">
+                    بدء المحاضرة
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2x2 Shortcut Grid -->
+    <div class="grid-2">
+        <a asp-controller="Attendance" asp-action="Index" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--petrol" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </span>
+                <span class="text-muted tabular" style="font-weight: 700; font-size: 14px;">@Model.CompletedLecturesCount</span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">سجل الحضور</h2>
+                <p class="shortcut-card__meta">سجلات المحاضرات السابقة للقراءة فقط</p>
+            </div>
+        </a>
+
+        <a asp-controller="Attendance" asp-action="Groups" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--petrol" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">حضور الفئات</h2>
+                <p class="shortcut-card__meta">مصفوفة الحضور الكاملة حسب الفئة</p>
+            </div>
+        </a>
+
+        <a asp-controller="Dashboard" asp-action="Semester" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--coral" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </span>
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">الجدول الفصلي</h2>
+                <p class="shortcut-card__meta">الأسابيع وحالة المحاضرات المجدولة</p>
+            </div>
+        </a>
+
+        <a asp-controller="Dashboard" asp-action="Visits" class="shortcut-card">
+            <div class="row-between">
+                <span class="icon-tile icon-tile--burgundy" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+                </span>
+                @if (Model.PendingVisitsCount > 0)
+                {
+                    <span class="count-badge tabular">@Model.PendingVisitsCount</span>
+                }
+            </div>
+            <div>
+                <h2 class="shortcut-card__title">طلبات الزيارات</h2>
+                <p class="shortcut-card__meta">طلاب حضروا من غير فئتهم</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Start Lecture Choice Modal (Default vs Other Lecture) -->
+<div id="start-choice-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="start-choice-title">
+    <div class="app-modal stack-md">
+        <div class="row-between">
+            <h2 id="start-choice-title" style="margin: 0; font-size: 18px; font-weight: 800;">اختيار المحاضرة</h2>
+            <button type="button" class="icon-btn" onclick="window.closeAppModal('start-choice-modal')" aria-label="إغلاق">&times;</button>
+        </div>
+
+        <div class="stack-sm">
+            @if (next != null)
+            {
+                <a asp-controller="Dashboard" asp-action="Lecture" asp-route-mode="default" asp-route-lectureId="@next.Id"
+                   class="shortcut-card" style="min-height: auto; padding: 16px;">
+                    <div class="row-between">
+                        <div>
+                            <div style="font-weight: 800; font-size: 15.5px; color: var(--petrol);">المحاضرة الافتراضية</div>
+                            <div class="text-muted tabular" style="font-size: 13.5px; margin-top: 2px;">
+                                @next.GroupLabel &middot; @next.KindArabic &middot; الأسبوع @next.WeekNumber (@next.DateNumeric)
+                            </div>
+                        </div>
+                        <span style="font-weight: 700; color: var(--petrol);">بدء فوري</span>
+                    </div>
+                </a>
+            }
+
+            <a asp-controller="Dashboard" asp-action="Lecture" asp-route-mode="other"
+               class="shortcut-card" style="min-height: auto; padding: 16px;">
+                <div class="row-between">
+                    <div>
+                        <div style="font-weight: 800; font-size: 15.5px;">محاضرة أخرى</div>
+                        <div class="text-muted" style="font-size: 13.5px; margin-top: 2px;">
+                            اختيار فئة ونوع مختلف مع المطابقة التلقائية لأقرب خانة بالجدول
+                        </div>
+                    </div>
+                    <span class="text-muted" style="font-weight: 700;">اختيار</span>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+@if (next != null)
+{
+    <div id="skip-next-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skip-next-title">
+        <div class="app-modal stack-md">
+            <h2 id="skip-next-title" style="margin: 0; font-size: 18px; font-weight: 800;">تأكيد تخطي المحاضرة</h2>
+            <p class="text-muted" style="margin: 0;">
+                هل تريد تخطي محاضرة <strong>@next.GroupLabel (@next.KindArabic)</strong> في الأسبوع <strong class="tabular">@next.WeekNumber</strong>؟ سيتم تعليمها كـ «تم التخطي» في الجدول الفصلي.
+            </p>
+            <div class="row-gap" style="justify-content: flex-end;">
+                <button type="button" class="btn-app btn-app--outlined" onclick="window.closeAppModal('skip-next-modal')">إلغاء</button>
+                <form asp-controller="Dashboard" asp-action="SkipPlanned" method="post" style="margin: 0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="lectureId" value="@next.Id" />
+                    <input type="hidden" name="returnTo" value="Index" />
+                    <button type="submit" class="btn-app btn-app--danger">تأكيد التخطي</button>
+                </form>
+            </div>
+        </div>
+    </div>
+}

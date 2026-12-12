@@ -1,0 +1,106 @@
+@model List<WebApplicationQR_CodeStudent.Models.PlannedLectureItem>
+@{
+    ViewData["Title"] = "الجدول الفصلي";
+    ViewData["ScreenHeader"] = "الجدول الفصلي";
+    var activeWeek = (int)(ViewBag.ActiveWeek ?? 4);
+    var groupedWeeks = Model.GroupBy(l => l.WeekNumber).OrderBy(g => g.Key).ToList();
+}
+
+<div class="page-container page-container--medium stack-md">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success" style="margin-bottom: 0;">@TempData["SuccessMessage"]</div>
+    }
+
+    <div class="app-card row-between">
+        <div>
+            <div style="font-size: 17px; font-weight: 800;">@ViewBag.SubjectName</div>
+            <div class="text-muted" style="font-size: 13.5px;">أيام الدوام: @ViewBag.StudyDays</div>
+        </div>
+        <div class="text-muted tabular" style="font-size: 14px; font-weight: 700;">
+            بداية الفصل: <span class="ltr">@ViewBag.FirstSunday</span>
+        </div>
+    </div>
+
+    <div class="stack-sm">
+        @foreach (var week in groupedWeeks)
+        {
+            var isCurrent = week.Key == activeWeek;
+            var doneCount = week.Count(x => x.Status == WebApplicationQR_CodeStudent.Models.PlannedLectureStatus.Done);
+            <details class="app-card" @(isCurrent ? "open" : "") style="padding: 0; overflow: hidden; @(isCurrent ? "border-color: var(--petrol);" : "")">
+                <summary class="row-between" style="padding: 16px 20px; cursor: pointer; list-style: none; font-weight: 800; @(isCurrent ? "background: var(--petrol-tint); color: var(--petrol-on-tint);" : "")">
+                    <span class="tabular">الأسبوع @week.Key @(isCurrent ? "— الأسبوع الحالي" : "")</span>
+                    <span class="tabular" style="font-size: 13.5px; font-weight: 700;">@doneCount / @week.Count() منتهية</span>
+                </summary>
+
+                <div class="stack-sm" style="padding: 14px 18px 18px;">
+                    @foreach (var item in week)
+                    {
+                        var isTh = item.Kind == WebApplicationQR_CodeStudent.Models.LectureKind.Theoretical;
+                        <div class="lecture-card">
+                            <div class="lecture-card__bar @(isTh ? "lecture-card__bar--theoretical" : "")"></div>
+                            <div class="lecture-card__body row-between">
+                                <div>
+                                    <div style="font-weight: 700; font-size: 15px;">
+                                        @item.GroupLabel &middot; @item.KindArabic
+                                    </div>
+                                    <div class="text-muted tabular" style="font-size: 13.5px;">
+                                        @item.DayLabel &middot; <span class="ltr">@item.DateNumeric</span>
+                                    </div>
+                                </div>
+
+                                <div class="row-gap">
+                                    @if (item.Status == WebApplicationQR_CodeStudent.Models.PlannedLectureStatus.Done)
+                                    {
+                                        <span class="status-present">منتهية</span>
+                                    }
+                                    else if (item.Status == WebApplicationQR_CodeStudent.Models.PlannedLectureStatus.Skipped)
+                                    {
+                                        <span class="status-absent">تم التخطي</span>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Dashboard" asp-action="Lecture" asp-route-mode="default" asp-route-lectureId="@item.Id"
+                                           class="btn-app btn-app--primary" style="min-height: 36px; padding: 6px 14px; font-size: 13.5px;">
+                                            بدء
+                                        </a>
+                                        <button type="button" class="btn-app btn-app--outlined" style="min-height: 36px; padding: 6px 12px; font-size: 13.5px;"
+                                                onclick="openSkipSemesterModal('@item.Id', '@item.GroupLabel (@item.KindArabic) — الأسبوع @item.WeekNumber')">
+                                            تخطي
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </details>
+        }
+    </div>
+</div>
+
+<div id="skip-semester-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="skip-sem-title">
+    <div class="app-modal stack-md">
+        <h2 id="skip-sem-title" style="margin: 0; font-size: 18px; font-weight: 800;">تأكيد تخطي المحاضرة</h2>
+        <p id="skip-sem-desc" class="text-muted" style="margin: 0;"></p>
+        <div class="row-gap" style="justify-content: flex-end;">
+            <button type="button" class="btn-app btn-app--outlined" onclick="window.closeAppModal('skip-semester-modal')">إلغاء</button>
+            <form asp-controller="Dashboard" asp-action="SkipPlanned" method="post" style="margin: 0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="skip-sem-id" name="lectureId" value="" />
+                <input type="hidden" name="returnTo" value="Semester" />
+                <button type="submit" class="btn-app btn-app--danger">تأكيد التخطي</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openSkipSemesterModal(id, label) {
+            document.getElementById('skip-sem-id').value = id;
+            document.getElementById('skip-sem-desc').textContent = 'هل تريد تخطي محاضرة: ' + label + '؟';
+            window.openAppModal('skip-semester-modal');
+        }
+    </script>
+}

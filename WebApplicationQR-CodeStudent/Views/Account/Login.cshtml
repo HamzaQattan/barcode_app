@@ -1,0 +1,65 @@
+﻿@{
+    ViewData["Title"] = "تسجيل الدخول";
+    ViewData["ScreenHeader"] = "تسجيل الدخول";
+    var roleHint = ViewBag.RoleHint as string;
+}
+
+<div class="page-container page-container--narrow">
+    <div class="app-card stack-md">
+        @if (ViewBag.Error != null)
+        {
+            <div class="app-alert app-alert--error" role="alert">@ViewBag.Error</div>
+        }
+
+        <form asp-controller="Account" asp-action="Login" method="post" autocomplete="on">
+            @Html.AntiForgeryToken()
+
+            <div class="form-field">
+                <label for="identifier">اسم المستخدم أو البريد الإلكتروني</label>
+                <input id="identifier" name="identifier" type="text" class="app-input ltr"
+                       value="@(ViewBag.Identifier ?? (roleHint == "admin" ? "admin" : roleHint == "teacher" ? "teacher" : ""))"
+                       placeholder="teacher أو admin" required />
+            </div>
+
+            <div class="form-field">
+                <label for="password">كلمة المرور</label>
+                <input id="password" name="password" type="password" class="app-input ltr"
+                       placeholder="••••" required />
+            </div>
+
+            <button type="submit" class="btn-app btn-app--primary" style="width: 100%; margin-top: 6px;">
+                تسجيل الدخول
+            </button>
+        </form>
+
+        <div class="row-between" style="font-size: 14px;">
+            <a asp-controller="Account" asp-action="ForgotPassword" style="color: var(--petrol); font-weight: 600; text-decoration: none;">استعادة الوصول للحساب</a>
+            <a asp-controller="Account" asp-action="Register" style="color: var(--petrol); font-weight: 600; text-decoration: none;">إنشاء حساب مدرّس برمز دعوة</a>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="stack-sm">
+            <div class="text-muted" style="font-size: 13px; font-weight: 600;">تعبئة سريعة للعرض التجريبي</div>
+            <div class="row-gap">
+                <button type="button" class="btn-app btn-app--outlined" style="min-height: 38px; padding: 6px 14px; font-size: 13.5px;"
+                        onclick="fillDemoLogin('teacher', '1234')">
+                    المدرّس (teacher / 1234)
+                </button>
+                <button type="button" class="btn-app btn-app--outlined" style="min-height: 38px; padding: 6px 14px; font-size: 13.5px;"
+                        onclick="fillDemoLogin('admin', '1234')">
+                    رئيس القسم (admin / 1234)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function fillDemoLogin(user, pass) {
+            document.getElementById('identifier').value = user;
+            document.getElementById('password').value = pass;
+        }
+    </script>
+}

@@ -1,0 +1,103 @@
+﻿@model List<WebApplicationQR_CodeStudent.Models.LectureHistoryItem>
+@{
+    ViewData["Title"] = "سجل الحضور";
+    ViewData["ScreenHeader"] = "سجل المحاضرات والحضور";
+    var selected = ViewBag.SelectedSession as WebApplicationQR_CodeStudent.Models.LectureHistoryItem;
+    var selectedId = ViewBag.SelectedSessionId as int?;
+}
+
+<div class="page-container stack-md">
+    <div class="split-layout">
+        <!-- Lectures History List -->
+        <div class="stack-sm">
+            <div style="font-weight: 800; font-size: 15px; color: var(--muted);">المحاضرات المنعقدة (@Model.Count)</div>
+
+            @foreach (var session in Model)
+            {
+                var isSelected = selectedId == session.SessionId;
+                var isTh = session.Kind == WebApplicationQR_CodeStudent.Models.LectureKind.Theoretical;
+                <a asp-controller="Attendance" asp-action="Index" asp-route-sessionId="@session.SessionId"
+                   class="lecture-card" style="text-decoration: none; color: inherit; @(isSelected ? "border-color: var(--petrol); box-shadow: 0 0 0 1px var(--petrol);" : "")">
+                    <div class="lecture-card__bar @(isTh ? "lecture-card__bar--theoretical" : "")"></div>
+                    <div class="lecture-card__body row-between">
+                        <div>
+                            <div style="font-weight: 800; font-size: 15px;">@session.GroupLabel &middot; @session.KindArabic</div>
+                            <div class="text-muted tabular" style="font-size: 13px; margin-top: 2px;">
+                                الأسبوع @session.WeekNumber &middot; <span class="ltr">@session.DateNumeric</span>
+                            </div>
+                        </div>
+                        <div class="tabular" style="font-weight: 800; color: var(--petrol); font-size: 14px;">
+                            @session.Attendees.Count حاضر
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+
+        <!-- Read-only Attendees Detail Panel -->
+        <div class="stack-sm">
+            @if (selected == null)
+            {
+                <div class="app-card">لا توجد محاضرات مسجّلة حتى الآن.</div>
+            }
+            else
+            {
+                <div class="app-card row-between">
+                    <div>
+                        <div style="font-size: 18px; font-weight: 800;">
+                            @selected.SubjectName — @selected.GroupLabel (@selected.KindArabic)
+                        </div>
+                        <div class="text-muted tabular" style="font-size: 13.5px; margin-top: 2px;">
+                            الأسبوع @selected.WeekNumber &middot; <span class="ltr">@selected.DateNumeric</span> &middot; <span class="ltr">@selected.TimeRange</span>
+                        </div>
+                    </div>
+                    <span class="text-muted" style="font-size: 13px; font-weight: 700;">سجل للقراءة فقط</span>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="app-table">
+                        <thead>
+                            <tr>
+                                <th>الرقم الجامعي</th>
+                                <th>اسم الطالب</th>
+                                <th>فئة الطالب</th>
+                                <th>الصفة</th>
+                                <th>وقت المسح</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (selected.Attendees.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-muted" style="text-align: center; padding: 24px;">لم يُسجَّل أي حضور لهذه المحاضرة.</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var att in selected.Attendees)
+                                {
+                                    <tr>
+                                        <td class="ltr tabular">@att.UniversityNumber</td>
+                                        <td><strong>@att.StudentName</strong></td>
+                                        <td class="tabular">الفئة @att.StudentGroup</td>
+                                        <td>
+                                            @if (att.IsVisitor)
+                                            {
+                                                <span class="status-visitor">حضر مع فئة أخرى</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="status-present">فئة المحاضرة</span>
+                                            }
+                                        </td>
+                                        <td class="ltr tabular">@att.ScannedAt</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

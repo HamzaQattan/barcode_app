@@ -1,0 +1,96 @@
+@model WebApplicationQR_CodeStudent.Models.GroupAttendanceViewModel
+@{
+    ViewData["Title"] = "حضور الفئات";
+    ViewData["ScreenHeader"] = "سجل حضور الفئات";
+}
+
+<div class="page-container stack-md">
+    <form asp-controller="Attendance" asp-action="Groups" method="get" class="app-card row-between">
+        <div class="row-gap" style="flex: 1;">
+            <div style="min-width: 170px;">
+                <label for="yearFilter" style="display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px;">السنة الدراسية</label>
+                <select id="yearFilter" name="year" class="app-select">
+                    <option value="2" selected="@(Model.SelectedYear == "2")">السنة الثانية</option>
+                    <option value="3" selected="@(Model.SelectedYear == "3")">السنة الثالثة</option>
+                </select>
+            </div>
+
+            <div style="min-width: 150px;">
+                <label for="groupFilter" style="display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px;">الفئة</label>
+                <select id="groupFilter" name="group" class="app-select">
+                    <option value="1" selected="@(Model.SelectedGroup == "1")">الفئة 1</option>
+                    <option value="2" selected="@(Model.SelectedGroup == "2")">الفئة 2</option>
+                    <option value="3" selected="@(Model.SelectedGroup == "3")">الفئة 3</option>
+                </select>
+            </div>
+
+            <div style="align-self: flex-end;">
+                <button type="submit" class="btn-app btn-app--primary">عرض المصفوفة</button>
+            </div>
+        </div>
+
+        <div class="text-muted tabular" style="font-size: 13.5px; font-weight: 700;">
+            @ViewBag.SubjectName &middot; الفئة @Model.SelectedGroup
+        </div>
+    </form>
+
+    <div class="table-wrap">
+        <table class="app-table">
+            <thead>
+                <tr>
+                    <th>الرقم الجامعي</th>
+                    <th>الطالب</th>
+                    @foreach (var col in Model.LectureColumns)
+                    {
+                        <th>@col</th>
+                    }
+                    <th>الحضور</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr>
+                        <td colspan="@(Model.LectureColumns.Count + 3)" class="text-muted" style="text-align: center; padding: 28px;">
+                            لا يوجد طلاب مسجّلون في هذه السنة والفئة ضمن البيانات الحالية.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td class="ltr tabular">@row.UniversityNumber</td>
+                            <td>
+                                <strong>@row.StudentName</strong>
+                                @if (row.IsCarryover)
+                                {
+                                    <span class="status-visitor" style="font-size: 12.5px; margin-inline-start: 6px;">(حمل)</span>
+                                }
+                            </td>
+                            @foreach (var status in row.SlotStatuses)
+                            {
+                                <td>
+                                    @if (status == "حاضر")
+                                    {
+                                        <span class="status-present">حاضر</span>
+                                    }
+                                    else if (status == "—")
+                                    {
+                                        <span class="status-absent">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-absent">غير مسجّل</span>
+                                    }
+                                </td>
+                            }
+                            <td class="tabular" style="font-weight: 800; color: var(--petrol);">@row.PresentCount / @Model.LectureColumns.Count</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

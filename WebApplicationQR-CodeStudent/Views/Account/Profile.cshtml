@@ -1,0 +1,73 @@
+@model WebApplicationQR_CodeStudent.Models.ProfileViewModel
+@{
+    ViewData["Title"] = "الملف الشخصي";
+    ViewData["ScreenHeader"] = "الملف الشخصي";
+}
+
+<div class="page-container page-container--medium stack-md">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="app-alert app-alert--error">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="app-card row-between">
+        <div>
+            <div style="font-size: 19px; font-weight: 800;">@Model.FullName</div>
+            <div class="text-muted" style="font-size: 14px;">
+                @(Model.Role == "Admin" ? "رئيس القسم" : $"مدرّس — {Model.SubjectName}")
+                &middot;
+                <span class="ltr">@Model.Email</span>
+            </div>
+        </div>
+        <div class="row-gap">
+            <button type="button" class="btn-app btn-app--outlined" onclick="window.toggleAppTheme('light')">فاتح</button>
+            <button type="button" class="btn-app btn-app--outlined" onclick="window.toggleAppTheme('dark')">داكن</button>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="app-card stack-sm">
+            <h2 style="margin: 0 0 6px; font-size: 16.5px;">تحديث الاسم</h2>
+            <form asp-controller="Account" asp-action="UpdateName" method="post">
+                @Html.AntiForgeryToken()
+                <div class="form-field">
+                    <label for="fullName">الاسم الكامل</label>
+                    <input id="fullName" name="fullName" type="text" class="app-input" value="@Model.FullName" required />
+                </div>
+                <button type="submit" class="btn-app btn-app--primary">حفظ الاسم</button>
+            </form>
+        </div>
+
+        <div class="app-card stack-sm">
+            <h2 style="margin: 0 0 6px; font-size: 16.5px;">تعديل بيانات الدخول</h2>
+            <form asp-controller="Account" asp-action="UpdateCredentials" method="post">
+                @Html.AntiForgeryToken()
+                <div class="form-field">
+                    <label for="currentPassword">كلمة المرور الحالية</label>
+                    <input id="currentPassword" name="currentPassword" type="password" class="app-input ltr" required />
+                </div>
+                @if (Model.Role == "Teacher")
+                {
+                    <div class="form-field">
+                        <label for="enrollmentCode">رمز الدعوة الأصلي (مطلوب للتحقق)</label>
+                        <input id="enrollmentCode" name="enrollmentCode" type="text" class="app-input ltr tabular"
+                               placeholder="@Model.EnrollmentCodeHint" required />
+                    </div>
+                }
+                <div class="form-field">
+                    <label for="newEmail">البريد الإلكتروني الجديد</label>
+                    <input id="newEmail" name="newEmail" type="email" class="app-input ltr" value="@Model.Email" required />
+                </div>
+                <div class="form-field">
+                    <label for="newPassword">كلمة المرور الجديدة (اختياري)</label>
+                    <input id="newPassword" name="newPassword" type="password" class="app-input ltr" placeholder="اتركه فارغاً للإبقاء على الحالية" />
+                </div>
+                <button type="submit" class="btn-app btn-app--primary">تحديث البيانات</button>
+            </form>
+        </div>
+    </div>
+</div>
