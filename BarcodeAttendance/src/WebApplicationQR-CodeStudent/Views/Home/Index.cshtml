@@ -1,0 +1,69 @@
+﻿@{
+    ViewData["Title"] = "البوابة الرئيسية";
+    ViewData["HeroTopBar"] = true;
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+}
+
+<section class="hero-petrol hero-petrol--fullbleed">
+    <div class="page-container" style="padding-top: 8px; padding-bottom: 8px;">
+        <div class="hero-petrol__content" style="max-width: 680px;">
+            <h1 class="hero-title" style="font-size: 32px; margin-bottom: 10px;">مكافح الغائبين</h1>
+            <p class="hero-subtitle" style="font-size: 16px; line-height: 1.65;">
+                بوابة الحضور الذكية للمدرّسين ورئيس القسم — إدارة رموز المحاضرات المؤقتة، متابعة الفئات والجدول الفصلي، وضبط السجلات الرسمية بدقة وموثوقية.
+            </p>
+        </div>
+    </div>
+</section>
+
+<div class="page-container page-container--medium" style="margin-top: -18px;">
+    @if (!string.IsNullOrEmpty(role))
+    {
+        <div class="app-card stack-md" style="margin-bottom: 18px;">
+            <div class="row-between">
+                <div>
+                    <h2 style="margin: 0 0 4px; font-size: 18px;">الجلسة النشطة</h2>
+                    <p class="text-muted" style="margin: 0;">أنت مسجّل الدخول حالياً بصفة @(role == "Admin" ? "رئيس القسم" : "مدرّس").</p>
+                </div>
+                <a asp-controller="@(role == "Admin" ? "Admin" : "Dashboard")" asp-action="Index" class="btn-app btn-app--primary">
+                    الانتقال إلى اللوحة
+                </a>
+            </div>
+        </div>
+    }
+
+    <div class="grid-2">
+        <a asp-controller="Account" asp-action="Login" asp-route-roleHint="teacher" class="editorial-card">
+            <div class="editorial-card__top">
+                <span class="editorial-card__icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="6" height="6" x="3" y="3" rx="1"/><rect width="6" height="6" x="15" y="3" rx="1"/><rect width="6" height="6" x="3" y="15" rx="1"/><path d="M15 15h2v2h-2zm4 0h2v2h-2zm-4 4h2v2h-2zm4 0h2v2h-2z"/></svg>
+                </span>
+                <span class="editorial-card__metric">مدرّس</span>
+            </div>
+            <div>
+                <h2 class="editorial-card__title">بوابة المدرّس</h2>
+                <p class="editorial-card__meta">إنشاء المحاضرات، عرض رمز QR المؤقت، مراجعة السجل وطلبات الزيارات.</p>
+            </div>
+        </a>
+
+        <a asp-controller="Account" asp-action="Login" asp-route-roleHint="admin" class="editorial-card">
+            <div class="editorial-card__top">
+                <span class="editorial-card__icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <span class="editorial-card__metric">إدارة</span>
+            </div>
+            <div>
+                <h2 class="editorial-card__title">بوابة رئيس القسم</h2>
+                <p class="editorial-card__meta">المواد ورموز الدعوة، كشوف الطلاب والفئات، خطة الفصل، وفك ربط الأجهزة.</p>
+            </div>
+        </a>
+    </div>
+
+    <div class="app-card row-between" style="margin-top: 16px;">
+        <div>
+            <div style="font-weight: 700; font-size: 15.5px;">مدرّس جديد لديك رمز دعوة؟</div>
+            <div class="text-muted" style="font-size: 13.5px;">فعّل حسابك مباشرة عبر رمز الدعوة الصادر عن رئيس القسم.</div>
+        </div>
+        <a asp-controller="Account" asp-action="Register" class="btn-app btn-app--outlined">إنشاء حساب مدرّس</a>
+    </div>
+</div>

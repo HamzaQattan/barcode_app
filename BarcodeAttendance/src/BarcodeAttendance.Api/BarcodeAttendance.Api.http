@@ -1,0 +1,174 @@
+@host = https://localhost:7100
+
+### Teacher login (seeded dev account)
+# @name teacherLogin
+POST {{host}}/api/auth/teacher/login
+Content-Type: application/json
+
+{ "username": "teacher", "password": "Teacher#1234" }
+
+###
+@teacherToken = {{teacherLogin.response.body.$.token}}
+
+### Teacher register with a seeded invite code (use a different username/email)
+POST {{host}}/api/auth/teacher/register
+Content-Type: application/json
+
+{
+  "fullName": "Test Teacher",
+  "email": "t2@example.edu",
+  "username": "teacher2",
+  "password": "Passw0rd!",
+  "enrollmentCode": "DEMO-COURSE-01"
+}
+
+### Student register (Development only; roster number from the seed)
+# @name studentRegister
+POST {{host}}/api/auth/student/register
+Content-Type: application/json
+
+{ "universityNumber": "20260001", "password": "Passw0rd!", "deviceId": "installation-example-1" }
+
+###
+@studentToken = {{studentRegister.response.body.$.token}}
+
+### Student login from the SAME device -> 200
+POST {{host}}/api/auth/student/login
+Content-Type: application/json
+
+{ "username": "20260001", "password": "Passw0rd!", "deviceId": "installation-example-1" }
+
+### Student login from ANOTHER device -> 409 STUDENT_DEVICE_MISMATCH
+POST {{host}}/api/auth/student/login
+Content-Type: application/json
+
+{ "username": "20260001", "password": "Passw0rd!", "deviceId": "some-other-phone" }
+
+### Change student password
+PUT {{host}}/api/profile/password
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "currentPassword": "Passw0rd!", "newPassword": "NewPassw0rd!" }
+
+### Teacher: change display name
+PUT {{host}}/api/profile
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "fullName": "أ. سامر العلي" }
+
+### Logout
+POST {{host}}/api/auth/logout
+Authorization: Bearer {{studentToken}}
+
+
+# ─────────────── Steps 4–5: lectures and attendance ───────────────
+# Run the teacher login first (variables @teacherToken / @studentToken come from the requests above).
+
+### Teacher: semester plan (copy a planned lecture id from the answer)
+# @name semester
+GET {{host}}/api/teacher/semester
+Authorization: Bearer {{teacherToken}}
+
+###
+@lectureId = {{semester.response.body.$.lectures[0].id}}
+
+### Teacher: start the lecture -> returns id, token, expiresAt ...
+# @name started
+POST {{host}}/api/teacher/semester/lectures/{{lectureId}}/start
+Authorization: Bearer {{teacherToken}}
+
+###
+@sessionId = {{started.response.body.$.id}}
+@qrToken = {{started.response.body.$.token}}
+
+### Student: scan the QR (the seeded student 20260001 is in group 2; lecture 1 of the plan is for group 1 -> 202 visit request).
+### To get a direct 204, start a lecture whose groupNumber is 2 instead.
+POST {{host}}/api/attendance/mark
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "sessionId": {{sessionId}},
+  "token": "{{qrToken}}",
+  "scannedAt": "2026-12-15T10:00:00Z",
+  "deviceId": "installation-example-1",
+  "scannedOffline": false,
+  "location": null
+}
+
+### Teacher: pending visit requests
+GET {{host}}/api/teacher/attendance-visits
+Authorization: Bearer {{teacherToken}}
+
+### Teacher: accept (studentId comes from the list above)
+PUT {{host}}/api/sessions/{{sessionId}}/attendance-visits/1
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "accept": true }
+
+### Teacher: who attended
+GET {{host}}/api/sessions/{{sessionId}}/attendance
+Authorization: Bearer {{teacherToken}}
+
+### Teacher: lecture history
+GET {{host}}/api/sessions
+Authorization: Bearer {{teacherToken}}
+
+### Teacher: renew QR (409 QR_STILL_ACTIVE until the current one expires)
+POST {{host}}/api/sessions/{{sessionId}}/renew
+Authorization: Bearer {{teacherToken}}
+
+### Teacher: end the lecture
+POST {{host}}/api/sessions/{{sessionId}}/end
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "endedAt": "2026-12-15T11:30:00Z" }
+
+### Teacher: group attendance table (year 2, group 2)
+GET {{host}}/api/attendance/groups/2/2
+Authorization: Bearer {{teacherToken}}
+
+### Student: summary per subject
+GET {{host}}/api/student/attendance-summary
+Authorization: Bearer {{studentToken}}
+
+### Teacher: register the phone's Firebase installation id
+PUT {{host}}/api/teacher/notification-device
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "fid": "example-fid", "platform": "android" }
+
+
+# ─────────────── Step 6: offline start ───────────────
+# The semester answer carries "offlineGrant": { sessionId, token, validFrom, validUntil } on the next planned lecture
+# of the current teaching week (only on study days). The phone shows a QR code with that sessionId and token while offline.
+
+### Student scans the offline QR BEFORE the teacher synced -> 202 AWAITING_CONFIRMATION
+# Replace 1000 / TOKEN with the grant's values.
+POST {{host}}/api/attendance/mark
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "sessionId": 1000, "token": "TOKEN", "scannedAt": "2026-12-15T10:00:00Z",
+  "deviceId": "installation-example-1", "scannedOffline": false, "location": null }
+
+### Teacher phone reconnects and sends the start proof (lectureId = the slot that carried the grant)
+POST {{host}}/api/teacher/semester/lectures/{{lectureId}}/start
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "offlineSessionId": 1000, "token": "TOKEN",
+  "startedAt": "2026-12-15T09:58:00Z", "expiresAt": "2026-12-15T10:13:00Z" }
+
+### Send the SAME proof again -> same lecture (idempotent)
+POST {{host}}/api/teacher/semester/lectures/{{lectureId}}/start
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{ "offlineSessionId": 1000, "token": "TOKEN",
+  "startedAt": "2026-12-15T09:58:00Z", "expiresAt": "2026-12-15T10:13:00Z" }

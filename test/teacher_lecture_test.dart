@@ -4,6 +4,7 @@ import 'package:barcode_app_mywork/models/lecture_session.dart';
 import 'package:barcode_app_mywork/models/qr_data.dart';
 import 'package:barcode_app_mywork/models/semester_schedule.dart';
 import 'package:barcode_app_mywork/models/user.dart';
+import 'package:barcode_app_mywork/screens/teacher/teacher_home_screen.dart';
 import 'package:barcode_app_mywork/screens/teacher/teacher_lecture_screen.dart';
 import 'package:barcode_app_mywork/services/api_exception.dart';
 import 'package:barcode_app_mywork/services/mock_attendance_api.dart';
@@ -175,7 +176,7 @@ void main() {
       await tester.tap(find.text('إظهار رمز الحضور'));
       await tester.pumpAndSettle();
       final first = tester.widget<QrImageView>(find.byType(QrImageView));
-      expect(first.size, 234);
+      expect(first.size, inInclusiveRange(180, 220));
       final renew = find.widgetWithText(OutlinedButton, 'تجديد الرمز');
       expect(tester.widget<OutlinedButton>(renew).onPressed, isNull);
       now = now.add(const Duration(minutes: 15));
@@ -350,6 +351,80 @@ void main() {
     expect(find.text('عرض الحاضرين'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'home lecture button offers default immediate start or other lecture with schedule match',
+    (tester) async {
+      final now = DateTime.now().toUtc();
+      final nextSunday = DateTime.utc(now.year, now.month, now.day).add(
+        Duration(days: (DateTime.sunday - now.weekday + 7) % 7 + 7),
+      );
+      final api = MockAttendanceApi(
+        clock: () => now,
+        firstSunday: nextSunday,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TeacherHomeScreen(
+            user: teacher,
+            api: api,
+            onSignOut: () async {},
+            onOpenProfile: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open choice sheet and start the default lecture directly without form entry.
+      await tester.tap(find.text('إنشاء محاضرة'));
+      await tester.pumpAndSettle();
+      expect(find.text('المحاضرة الافتراضية'), findsOneWidget);
+      expect(find.text('محاضرة أخرى'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('start-default-lecture')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrImageView), findsOneWidget);
+      final afterDefault = await api.getSemesterSchedule(teacher: teacher);
+      expect(
+        afterDefault.lectures.where(
+          (item) => item.status == PlannedLectureStatus.started,
+        ),
+        hasLength(1),
+      );
+
+      // Return home, pick "other lecture" ahead of time, and verify automatic match.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إنشاء محاضرة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-other-lecture')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الفئة 2').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<LectureKind>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نظري').last);
+      await tester.pumpAndSettle();
+      expect(find.text('الأسبوع 1'), findsOneWidget);
+      expect(find.text('نظري · المحاضرة 1'), findsOneWidget);
+
+      await tester.tap(find.text('إظهار رمز الحضور'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrImageView), findsOneWidget);
+
+      final afterOther = await api.getSemesterSchedule(teacher: teacher);
+      expect(
+        afterOther.lectures.where(
+          (item) => item.status == PlannedLectureStatus.started,
+        ),
+        hasLength(2),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
 
 class _SlowTimetableApi extends MockAttendanceApi {

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#0E6E73"/>
+      <stop offset="52%" stop-color="#0B565B"/>
+      <stop offset="100%" stop-color="#062D32"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6BE3E"/>
+      <stop offset="50%" stop-color="#FFF3B8"/>
+      <stop offset="100%" stop-color="#F2AD26"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-200%" width="140%" height="500%">
+      <feGaussianBlur stdDeviation="11" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <g>
+    <rect x="103" y="103" width="48" height="306" rx="24" fill="#FFFFFF"/>
+    <rect x="195" y="103" width="24" height="306" rx="12" fill="#FFFFFF"/>
+    <rect x="263" y="103" width="56" height="306" rx="28" fill="#FFFFFF"/>
+    <rect x="362" y="103" width="48" height="306" rx="24" fill="#28DFD3"/>
+  </g>
+  <rect x="64" y="248" width="384" height="16" rx="8" fill="url(#beam)" filter="url(#glow)"/>
+</svg>

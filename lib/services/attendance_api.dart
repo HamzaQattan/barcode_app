@@ -78,6 +78,8 @@ abstract class AttendanceApi {
 
   Future<List<LectureSession>> getSessions({required User teacher});
 
+  Future<LectureSession?> getActiveSession({required User teacher});
+
   Future<List<AttendanceRecord>> getAttendance({
     required User teacher,
     required int sessionId,

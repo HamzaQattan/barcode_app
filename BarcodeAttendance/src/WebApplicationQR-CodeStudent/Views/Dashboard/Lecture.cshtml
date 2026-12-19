@@ -1,0 +1,298 @@
+@model WebApplicationQR_CodeStudent.Models.ActiveLectureViewModel
+@{
+    ViewData["Title"] = Model.IsStarted ? "محاضرة نشطة" : "محاضرة أخرى";
+    if (!Model.IsStarted)
+    {
+        ViewData["ScreenHeader"] = "بدء محاضرة أخرى";
+    }
+}
+
+<div class="page-container page-container--medium stack-md">
+    @if (!Model.IsStarted)
+    {
+        <div class="app-card stack-md">
+            <form asp-controller="Dashboard" asp-action="StartOtherLecture" method="post" id="other-lecture-form">
+                @Html.AntiForgeryToken()
+
+                <div class="grid-2">
+                    <div class="form-field">
+                        <label for="kindSelect">نوع المحاضرة</label>
+                        <select id="kindSelect" name="kind" class="app-select">
+                            <option value="Practical" selected="@(Model.Kind == WebApplicationQR_CodeStudent.Models.LectureKind.Practical)">عملي</option>
+                            <option value="Theoretical" selected="@(Model.Kind == WebApplicationQR_CodeStudent.Models.LectureKind.Theoretical)">نظري</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field" id="groupFieldWrap">
+                        <label for="groupSelect">الفئة</label>
+                        <select id="groupSelect" name="group" class="app-select">
+                            <option value="1" selected="@(Model.Group == "1")">الفئة 1</option>
+                            <option value="2" selected="@(Model.Group == "2")">الفئة 2</option>
+                            <option value="3" selected="@(Model.Group == "3")">الفئة 3</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="matchPreview" class="app-alert app-alert--info" style="margin-top: 4px;">
+                    جاري التحقق من المطابقة التلقائية مع الجدول الفصلي...
+                </div>
+
+                <div class="row-gap">
+                    <button type="submit" class="btn-app btn-app--primary">إنشاء المحاضرة وتوليد الرمز</button>
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn-app btn-app--outlined">رجوع</a>
+                </div>
+            </form>
+        </div>
+
+        <script>
+            (function () {
+                const slots = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                    Model.ScheduledSlots.Select(s => new {
+                        week = s.WeekNumber,
+                        group = s.Group,
+                        kind = s.Kind.ToString(),
+                        kindAr = s.KindArabic,
+                        date = s.DateNumeric
+                    })
+                ));
+                const kindEl = document.getElementById('kindSelect');
+                const groupEl = document.getElementById('groupSelect');
+                const groupWrap = document.getElementById('groupFieldWrap');
+                const preview = document.getElementById('matchPreview');
+
+                function updatePreview() {
+                    const kind = kindEl.value;
+                    const group = groupEl.value;
+                    const match = slots.find(s => s.kind === kind && s.group === group);
+                    if (match) {
+                        preview.textContent = `المطابقة التلقائية: سيتم ربطها بـ الأسبوع ${match.week} (${match.kindAr} — الفئة ${match.group}) بتاريخ ${match.date} وتعليمها كمبدوءة.`;
+                    } else {
+                        preview.textContent = 'لا توجد خانة مجدولة مطابقة متبقية — ستُنشأ كمحاضرة إضافية.';
+                    }
+                }
+
+                kindEl.addEventListener('change', updatePreview);
+                groupEl.addEventListener('change', updatePreview);
+                updatePreview();
+            })();
+        </script>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(Model.MatchedSlotLabel))
+        {
+            <div class="app-alert app-alert--success" style="margin-bottom: 0;">@Model.MatchedSlotLabel</div>
+        }
+
+        <!-- Screen 7: Single white outer info card -> generous vector QR art card -> timer -> 3 uniform buttons -->
+        <div class="qr-outer-card">
+            <div>
+                <div style="font-size: 19px; font-weight: 800;">@Model.SubjectName</div>
+                <div class="text-muted" style="font-size: 14px; font-weight: 600; margin-top: 2px;">@Model.KindArabic</div>
+            </div>
+
+            <div class="qr-art-card" id="qr-container" aria-label="رمز QR للمحاضرة"></div>
+
+            <div id="countdown-box" class="countdown-pill tabular">
+                <span id="countdown-text" class="ltr">15:00</span>
+            </div>
+
+            <div id="ended-notice" class="app-alert app-alert--error" style="display: none; width: 100%; margin-bottom: 0;">
+                تم إنهاء المحاضرة نهائياً — تم إيقاف المسح وتجديد الرمز لهذه الجلسة.
+            </div>
+
+            <div class="qr-uniform-stack">
+                <button type="button" id="btn-renew" class="qr-uniform-btn" disabled>
+                    تجديد الرمز
+                </button>
+                <button type="button" class="qr-uniform-btn" onclick="window.openAppModal('attendees-modal')">
+                    عرض الحاضرين (<span id="att-count" class="tabular">@Model.Attendees.Count</span>)
+                </button>
+                <button type="button" id="btn-end" class="qr-uniform-btn" onclick="window.openAppModal('end-lecture-modal')">
+                    إنهاء المحاضرة
+                </button>
+            </div>
+        </div>
+
+        <!-- Read-only Attendees Modal -->
+        <div id="attendees-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="attendees-modal-title">
+            <div class="app-modal stack-md" style="max-width: 560px;">
+                <div class="row-between">
+                    <h2 id="attendees-modal-title" style="margin: 0; font-size: 18px; font-weight: 800;">الحاضرون المسجّلون (للقراءة فقط)</h2>
+                    <button type="button" class="icon-btn" onclick="window.closeAppModal('attendees-modal')" aria-label="إغلاق">&times;</button>
+                </div>
+
+                <div id="att-body"></div>
+            </div>
+        </div>
+
+        <!-- Permanent End Lecture Confirmation Modal -->
+        <div id="end-lecture-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-lecture-title">
+            <div class="app-modal stack-md">
+                <h2 id="end-lecture-title" style="margin: 0; font-size: 18px; font-weight: 800;">إنهاء المحاضرة نهائياً</h2>
+                <p class="text-muted" style="margin: 0;">
+                    عند تأكيد الإنهاء سيتوقف رمز الحضور فوراً ولن يمكن تجديده لهذه المحاضرة، وستبقى القائمة محفوظة في سجل الحضور.
+                </p>
+                <div class="row-gap" style="justify-content: flex-end;">
+                    <button type="button" class="btn-app btn-app--outlined" onclick="window.closeAppModal('end-lecture-modal')">إلغاء</button>
+                    <button type="button" id="btn-confirm-end" class="btn-app btn-app--danger">تأكيد الإنهاء</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.IsStarted)
+{
+    @section Scripts {
+        <form id="af" style="display: none;">@Html.AntiForgeryToken()</form>
+        <script src="~/js/qrcode-local.js" asp-append-version="true"></script>
+        <script>
+            (function () {
+                const sessionId = @Model.SessionId;
+                let token = '@Model.Token';
+                let expiresAt = @Model.ExpiresAtUnix;   // seconds; decided by the server
+                let ended = @(Model.IsEnded ? "true" : "false");
+                const csrf = document.querySelector('#af input[name="__RequestVerificationToken"]').value;
+                const urls = {
+                    renew: '@Url.Action("RenewQr", "Dashboard")',
+                    end: '@Url.Action("EndLecture", "Dashboard")',
+                    attendees: '@Url.Action("LectureAttendees", "Dashboard")'
+                };
+
+                const qrContainer = document.getElementById('qr-container');
+                const countdownText = document.getElementById('countdown-text');
+                const countdownBox = document.getElementById('countdown-box');
+                const btnRenew = document.getElementById('btn-renew');
+                const btnEnd = document.getElementById('btn-end');
+                const endedNotice = document.getElementById('ended-notice');
+                const attBody = document.getElementById('att-body');
+                const attCount = document.getElementById('att-count');
+
+                const remaining = () => Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
+
+                function renderCurrentQr() {
+                    const payload = JSON.stringify({ s: sessionId, t: token, e: expiresAt });
+                    if (window.BarcodeThemeArt) {
+                        window.BarcodeThemeArt.renderQrArtCard(qrContainer, payload, sessionId, token, 340);
+                    } else {
+                        window.BarcodeQR.render(qrContainer, payload, 340);
+                    }
+                }
+
+                function formatTime(sec) {
+                    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+                    const s = (sec % 60).toString().padStart(2, '0');
+                    return m + ':' + s;
+                }
+
+                function post(url, body) {
+                    return fetch(url, {
+                        method: 'POST',
+                        headers: { 'RequestVerificationToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams(body)
+                    });
+                }
+
+                function showEnded() {
+                    ended = true;
+                    btnRenew.disabled = true;
+                    btnEnd.disabled = true;
+                    qrContainer.style.opacity = '0.28';
+                    countdownBox.style.display = 'none';
+                    endedNotice.style.display = 'block';
+                }
+
+                function paintCountdown() {
+                    const left = remaining();
+                    if (left > 0) {
+                        countdownText.textContent = formatTime(left);
+                        btnRenew.disabled = true;
+                        countdownBox.classList.remove('is-expired');
+                    } else {
+                        countdownText.textContent = '00:00 — منتهي';
+                        btnRenew.disabled = false;
+                        countdownBox.classList.add('is-expired');
+                    }
+                }
+
+                // Attendee table: built with DOM nodes (names are text, never HTML).
+                function renderAttendees(list) {
+                    attCount.textContent = list.length;
+                    attBody.replaceChildren();
+                    if (list.length === 0) {
+                        const p = document.createElement('div');
+                        p.className = 'text-muted';
+                        p.textContent = 'لم يمسح أي طالب رمز المحاضرة حتى الآن.';
+                        attBody.appendChild(p);
+                        return;
+                    }
+                    const wrap = document.createElement('div');
+                    wrap.className = 'table-wrap';
+                    const table = document.createElement('table');
+                    table.className = 'app-table';
+                    const head = table.createTHead().insertRow();
+                    ['الطالب', 'الرقم الجامعي', 'وقت المسح'].forEach(t => { const th = document.createElement('th'); th.textContent = t; head.appendChild(th); });
+                    const body = table.createTBody();
+                    list.forEach(a => {
+                        const tr = body.insertRow();
+                        const name = tr.insertCell(); const strong = document.createElement('strong'); strong.textContent = a.name; name.appendChild(strong);
+                        if (a.visitor) { const v = document.createElement('span'); v.className = 'text-muted'; v.textContent = ' (زائر من فئة أخرى)'; name.appendChild(v); }
+                        const num = tr.insertCell(); num.className = 'ltr tabular'; num.textContent = a.number;
+                        const at = tr.insertCell(); at.className = 'ltr tabular'; at.textContent = a.at;
+                    });
+                    wrap.appendChild(table);
+                    attBody.appendChild(wrap);
+                }
+
+                async function refreshAttendees() {
+                    try {
+                        const res = await fetch(urls.attendees + '?sessionId=' + sessionId, { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        renderAttendees(data.attendees);
+                        if (data.ended && !ended) showEnded();
+                    } catch { /* offline: try again on the next tick */ }
+                }
+
+                renderCurrentQr();
+                renderAttendees(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                    Model.Attendees.Select(a => new { name = a.StudentName, number = a.UniversityNumber, at = a.ScannedAt, visitor = a.IsVisitor }))));
+                if (ended) { showEnded(); } else { paintCountdown(); }
+
+                setInterval(() => { if (!ended) paintCountdown(); }, 1000);
+                setInterval(() => { if (!ended) refreshAttendees(); }, 5000);
+
+                btnRenew.addEventListener('click', async () => {
+                    if (ended || remaining() > 0) return;
+                    btnRenew.disabled = true;
+                    try {
+                        const res = await post(urls.renew, { sessionId });
+                        const data = await res.json();
+                        if (!res.ok) { window.showAppToast(data.message || 'تعذّر تجديد الرمز.'); paintCountdown(); return; }
+                        token = data.token;
+                        expiresAt = data.expiresAtUnix;
+                        renderCurrentQr();
+                        paintCountdown();
+                        window.showAppToast('تم تجديد رمز الحضور لمدة 15 دقيقة إضافية.');
+                    } catch {
+                        window.showAppToast('تعذّر الاتصال بالخادم.');
+                        paintCountdown();
+                    }
+                });
+
+                document.getElementById('btn-confirm-end').addEventListener('click', async () => {
+                    window.closeAppModal('end-lecture-modal');
+                    try {
+                        const res = await post(urls.end, { sessionId });
+                        if (!res.ok) { window.showAppToast('تعذّر إنهاء المحاضرة.'); return; }
+                        showEnded();
+                        window.showAppToast('تم إنهاء المحاضرة وإغلاق الرمز نهائياً.');
+                    } catch {
+                        window.showAppToast('تعذّر الاتصال بالخادم.');
+                    }
+                });
+            })();
+        </script>
+    }
+}

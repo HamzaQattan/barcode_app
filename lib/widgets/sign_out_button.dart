@@ -28,7 +28,17 @@ class _SignOutButtonState extends State<SignOutButton> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: colors.onSurfaceVariant,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontSize: 14.5,
+        ),
+      ),
       onPressed: _signingOut ? null : _signOut,
       child: const Text('تسجيل الخروج'),
     );

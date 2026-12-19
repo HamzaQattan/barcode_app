@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../models/user.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_controller.dart';
+import '../../theme/app_theme.dart';
 import '../../utils/validators.dart';
+import '../../widgets/app_chrome.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key, required this.auth, required this.user});
@@ -52,28 +54,50 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('تعديل الملف الشخصي')),
+        appBar: barcodeAppBar(),
         body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                TextFormField(
-                  controller: _name,
-                  enabled: !_saving,
-                  textCapitalization: TextCapitalization.words,
-                  onFieldSubmitted: (_) => _save(),
-                  decoration: const InputDecoration(labelText: 'الاسم الكامل'),
-                  validator: Validators.fullName,
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AppScreenHeader(title: 'تعديل الملف الشخصي'),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Form(
+                      key: _formKey,
+                      child: ListView(
+                        padding: AppTheme.contentPadding,
+                        children: [
+                          Card(
+                            margin: EdgeInsets.zero,
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: TextFormField(
+                                controller: _name,
+                                enabled: !_saving,
+                                textCapitalization: TextCapitalization.words,
+                                onFieldSubmitted: (_) => _save(),
+                                decoration: const InputDecoration(
+                                  labelText: 'الاسم الكامل',
+                                ),
+                                validator: Validators.fullName,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          FilledButton(
+                            onPressed: _saving ? null : _save,
+                            child: const Text('حفظ الاسم'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: const Text('حفظ الاسم'),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

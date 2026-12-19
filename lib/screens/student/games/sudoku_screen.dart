@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../widgets/app_chrome.dart';
 import 'puzzle_style.dart';
 import 'puzzle_support.dart';
 import 'sudoku_game.dart';
@@ -78,8 +79,7 @@ class _SudokuScreenState extends State<SudokuScreen> {
     final canEnter = canEdit && (!_notesMode || _game.valueAt(selected) == 0);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('سودوكو'),
+      appBar: barcodeAppBar(
         actions: [
           IconButton(
             tooltip: 'طريقة اللعب',
@@ -100,6 +100,8 @@ class _SudokuScreenState extends State<SudokuScreen> {
       ),
       body: PuzzleStage(
         style: style,
+        title: 'سودوكو',
+        celebrate: won,
         maxWidth: 450,
         children: [
           PuzzleBanner(

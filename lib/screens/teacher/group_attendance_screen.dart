@@ -6,6 +6,7 @@ import '../../models/user.dart';
 import '../../services/api_exception.dart';
 import '../../services/attendance_api.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_chrome.dart';
 
 class GroupAttendanceScreen extends StatefulWidget {
   const GroupAttendanceScreen({
@@ -96,110 +97,170 @@ class _GroupAttendanceScreenState extends State<GroupAttendanceScreen> {
     });
   }
 
-  void _refresh() {
+  Future<void> _refresh() async {
     if (_loadingCourse) return;
     if (widget.teacher.subjectName != null && _courseGroups == null) {
-      _loadCourse();
+      await _loadCourse();
     } else if (_courseGroups?.isEmpty != true) {
-      setState(() => _table = _requestTable());
+      final next = _requestTable();
+      setState(() => _table = next);
+      try {
+        await next;
+      } catch (_) {}
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('جداول الفئات'),
-        actions: [
-          IconButton(
-            onPressed: _refresh,
-            tooltip: 'تحديث الجدول',
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: AppTheme.contentPadding,
-        children: _loadingCourse
-            ? const [Center(child: CircularProgressIndicator())]
-            : _courseError != null
-            ? [
-                Text(_courseError!),
-                TextButton(
-                  onPressed: _refresh,
-                  child: const Text('إعادة المحاولة'),
-                ),
-              ]
-            : _courseGroups?.isEmpty == true
-            ? const [Text('لم يربط القسم فئات بهذه المادة بعد.')]
-            : [
-                if (_courseGroups != null)
-                  Text(StudentOptions.years[_year] ?? 'السنة $_year')
-                else
-                  DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: 'السنة الدراسية',
-                    ),
-                    initialValue: _year,
-                    isExpanded: true,
-                    items: [
-                      for (final entry in StudentOptions.years.entries)
-                        DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                    ],
-                    onChanged: _selectYear,
-                  ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(_year),
-                  decoration: const InputDecoration(labelText: 'الفئة'),
-                  initialValue: _group,
-                  isExpanded: true,
-                  items: [
-                    for (final group
-                        in _courseGroups ?? StudentOptions.groupsByYear[_year]!)
-                      DropdownMenuItem(
-                        value: group,
-                        child: Text('الفئة $group'),
-                      ),
-                  ],
-                  onChanged: _selectGroup,
-                ),
-                const SizedBox(height: 16),
-                FutureBuilder<GroupAttendanceTable>(
-                  future: _table,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final error = snapshot.error;
-                    if (error != null) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            error is ApiException
-                                ? error.message
-                                : 'تعذّر تحميل جدول الفئة.',
+      appBar: barcodeAppBar(),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppScreenHeader(title: 'جداول الفئات'),
+            Expanded(
+              child: AppLiquidRefresh(
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: AppTheme.contentPadding,
+                  children: _loadingCourse
+                      ? const [
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: Center(child: CircularProgressIndicator()),
                           ),
-                          TextButton(
-                            onPressed: _refresh,
-                            child: const Text('إعادة المحاولة'),
+                        ]
+                      : _courseError != null
+                      ? [
+                          AppStatePlaceholder(
+                            icon: Icons.cloud_off_rounded,
+                            message: _courseError!,
+                            isError: true,
+                            action: TextButton(
+                              onPressed: _refresh,
+                              child: const Text('إعادة المحاولة'),
+                            ),
+                          ),
+                        ]
+                      : _courseGroups?.isEmpty == true
+                      ? const [
+                          AppStatePlaceholder(
+                            icon: Icons.table_chart_outlined,
+                            message: 'لم يربط القسم فئات بهذه المادة بعد.',
+                          ),
+                        ]
+                      : [
+                          Card(
+                            margin: EdgeInsets.zero,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_courseGroups != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      child: Text(
+                                        StudentOptions.years[_year] ??
+                                            'السنة $_year',
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(color: colors.primary),
+                                      ),
+                                    )
+                                  else ...[
+                                    DropdownButtonFormField<String>(
+                                      decoration: const InputDecoration(
+                                        labelText: 'السنة الدراسية',
+                                      ),
+                                      initialValue: _year,
+                                      isExpanded: true,
+                                      items: [
+                                        for (final entry
+                                            in StudentOptions.years.entries)
+                                          DropdownMenuItem(
+                                            value: entry.key,
+                                            child: Text(entry.value),
+                                          ),
+                                      ],
+                                      onChanged: _selectYear,
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  DropdownButtonFormField<String>(
+                                    key: ValueKey(_year),
+                                    decoration: const InputDecoration(
+                                      labelText: 'الفئة',
+                                    ),
+                                    initialValue: _group,
+                                    isExpanded: true,
+                                    items: [
+                                      for (final group
+                                          in _courseGroups ??
+                                              StudentOptions
+                                                  .groupsByYear[_year]!)
+                                        DropdownMenuItem(
+                                          value: group,
+                                          child: Text('الفئة $group'),
+                                        ),
+                                    ],
+                                    onChanged: _selectGroup,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FutureBuilder<GroupAttendanceTable>(
+                            future: _table,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState !=
+                                  ConnectionState.done) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 32),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              }
+                              final error = snapshot.error;
+                              if (error != null) {
+                                return AppStatePlaceholder(
+                                  icon: Icons.cloud_off_rounded,
+                                  message: error is ApiException
+                                      ? error.message
+                                      : 'تعذّر تحميل جدول الفئة.',
+                                  isError: true,
+                                  action: TextButton(
+                                    onPressed: _refresh,
+                                    child: const Text('إعادة المحاولة'),
+                                  ),
+                                );
+                              }
+
+                              final table = snapshot.data!;
+                              if (table.students.isEmpty) {
+                                return const AppStatePlaceholder(
+                                  icon: Icons.people_outline_rounded,
+                                  message:
+                                      'لا توجد أسماء مسجّلة لهذه الفئة بعد.',
+                                );
+                              }
+                              return _GroupAttendanceGrid(table: table);
+                            },
                           ),
                         ],
-                      );
-                    }
-
-                    final table = snapshot.data!;
-                    if (table.students.isEmpty) {
-                      return const Text('لا توجد أسماء مسجّلة لهذه الفئة بعد.');
-                    }
-                    return _GroupAttendanceGrid(table: table);
-                  },
                 ),
-              ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -238,22 +299,44 @@ class _GroupAttendanceGridState extends State<_GroupAttendanceGrid> {
   @override
   Widget build(BuildContext context) {
     final table = widget.table;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    _rows.updateColors(
+      present: AppTheme.successColor(context),
+      muted: colors.onSurfaceVariant,
+    );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (table.columns.isEmpty)
-          const Text('لا توجد أعمدة حضور لهذه الفئة بعد.'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'لا توجد أعمدة حضور لهذه الفئة بعد.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
         DataTableTheme(
-          data: const DataTableThemeData(
-            headingRowColor: WidgetStatePropertyAll(AppTheme.petrol),
-            headingTextStyle: TextStyle(
+          data: DataTableThemeData(
+            headingRowColor: WidgetStatePropertyAll(
+              AppTheme.tokensOf(context).heroStart,
+            ),
+            headingTextStyle: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
             ),
           ),
           child: PaginatedDataTable(
-            header: Text('عدد الطلاب: ${table.students.length}'),
+            header: Text(
+              'عدد الطلاب: ${table.students.length}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontFeatures: AppTheme.tabular,
+              ),
+            ),
             headingRowHeight:
                 16.0 + MediaQuery.textScalerOf(context).scale(20) * 2,
             showEmptyRows: false,
@@ -264,6 +347,7 @@ class _GroupAttendanceGridState extends State<_GroupAttendanceGrid> {
                   label: Text(
                     'الأسبوع ${column.slot.weekNumber} · ${column.slot.kind.label}\n'
                     'المحاضرة ${column.slot.lectureNumber}',
+                    style: const TextStyle(fontFeatures: AppTheme.tabular),
                   ),
                 ),
             ],
@@ -279,10 +363,17 @@ class _GroupAttendanceRows extends DataTableSource {
   _GroupAttendanceRows(this._table);
 
   GroupAttendanceTable _table;
+  Color _presentColor = AppTheme.successLight;
+  Color _mutedColor = AppTheme.mutedLight;
 
   void update(GroupAttendanceTable table) {
     _table = table;
     notifyListeners();
+  }
+
+  void updateColors({required Color present, required Color muted}) {
+    _presentColor = present;
+    _mutedColor = muted;
   }
 
   @override
@@ -292,15 +383,30 @@ class _GroupAttendanceRows extends DataTableSource {
     return DataRow(
       key: ValueKey(student.id),
       cells: [
-        DataCell(Text(student.fullName)),
+        DataCell(
+          Text(
+            student.fullName,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
         for (final column in _table.columns)
           DataCell(
             switch (column.statusFor(student.id)) {
-              GroupAttendanceStatus.present => const Text('حاضر'),
-              GroupAttendanceStatus.notRecorded => const Text('غير مسجّل'),
-              GroupAttendanceStatus.notApplicable => const Text(
+              GroupAttendanceStatus.present => Text(
+                'حاضر',
+                style: TextStyle(
+                  color: _presentColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              GroupAttendanceStatus.notRecorded => Text(
+                'غير مسجّل',
+                style: TextStyle(color: _mutedColor),
+              ),
+              GroupAttendanceStatus.notApplicable => Text(
                 '—',
                 semanticsLabel: 'لا ينطبق',
+                style: TextStyle(color: _mutedColor),
               ),
             },
           ),

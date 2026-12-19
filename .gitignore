@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# .NET / Visual Studio / Android Gradle build artifacts
+**/bin/
+**/obj/
+.vs/
+*.user
+android/.gradle/
+android/local.properties
+*.apk
+*.aab

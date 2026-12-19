@@ -1,0 +1,109 @@
+@model WebApplicationQR_CodeStudent.Models.SemesterPlanSettings
+@{
+    ViewData["Title"] = "خطة الفصل الدراسي";
+    ViewData["ScreenHeader"] = "إعداد خطة الفصل الدراسي";
+    var subjects = ViewBag.Subjects as List<WebApplicationQR_CodeStudent.Models.AdminSubjectItem> ?? new();
+    var endDate = Model.FirstSunday.AddDays((Model.WeeksCount - 1) * 7 + 4);
+}
+
+<div class="page-container page-container--medium stack-lg">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success" style="margin-bottom: 0;">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="app-alert app-alert--error" style="margin-bottom: 0;">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="app-card stack-md">
+        <div class="app-alert app-alert--info" style="margin-bottom: 0;">
+            يبدأ كل أسبوع دراسي يوم <strong>الأحد</strong>، وتُعتمد أيام الدوام الرسمية <strong>@Model.StudyDaysSummary</strong> لتوليد الجداول الفصلية للمواد.
+        </div>
+
+        <form asp-controller="Admin" asp-action="UpdateSemester" method="post" id="semester-plan-form">
+            @Html.AntiForgeryToken()
+
+            <div class="grid-2">
+                <div class="form-field">
+                    <label for="firstSunday">تاريخ أول يوم أحد في الفصل</label>
+                    <input id="firstSunday" name="firstSunday" type="date" class="app-input ltr tabular"
+                           value="@Model.FirstSunday.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" required />
+                    <span id="sundayHint" class="text-muted" style="font-size: 12.5px;">يجب أن يصادف التاريخ يوم أحد (Sunday).</span>
+                </div>
+
+                <div class="row-gap">
+                    <div class="form-field" style="flex: 1;">
+                        <label for="weeksCount">عدد أسابيع الفصل</label>
+                        <input id="weeksCount" name="weeksCount" type="number" min="4" max="20" value="@Model.WeeksCount" class="app-input tabular" required />
+                    </div>
+                    <div class="form-field" style="flex: 1;">
+                        <label for="activeWeek">الأسبوع الحالي (يُحسب تلقائياً من التواريخ)</label>
+                        <input id="activeWeek" name="activeWeek" type="number" min="1" max="20" value="@Model.ActiveWeek" class="app-input tabular" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <div class="row-between" style="margin-top: 8px;">
+                <div class="text-muted tabular" style="font-size: 13.5px;">
+                    نطاق الفصل المحسوب:
+                    <strong class="ltr" style="color: var(--ink);">@Model.FirstSunday.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture)</strong>
+                    إلى
+                    <strong class="ltr" style="color: var(--ink);">@endDate.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture)</strong>
+                </div>
+                <button type="submit" class="btn-app btn-app--primary">حفظ خطة الفصل</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="stack-sm">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800;">حصص المحاضرات الأسبوعية حسب المادة</h2>
+        <div class="table-wrap">
+            <table class="app-table">
+                <thead>
+                    <tr>
+                        <th>المادة</th>
+                        <th>السنة</th>
+                        <th>نظري / أسبوع</th>
+                        <th>عملي / أسبوع</th>
+                        <th>الإجمالي الفصلي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sub in subjects)
+                    {
+                        var totalPlanned = (sub.TheoreticalPerWeek + sub.PracticalPerWeek) * Model.WeeksCount;
+                        <tr>
+                            <td><strong>@sub.Name</strong></td>
+                            <td class="tabular">السنة @sub.StudyYear</td>
+                            <td class="tabular">@sub.TheoreticalPerWeek</td>
+                            <td class="tabular">@sub.PracticalPerWeek</td>
+                            <td class="tabular" style="font-weight: 800; color: var(--petrol);">@totalPlanned محاضرة</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const dateInput = document.getElementById('firstSunday');
+            const hint = document.getElementById('sundayHint');
+            dateInput.addEventListener('change', () => {
+                if (!dateInput.value) return;
+                const parts = dateInput.value.split('-').map(Number);
+                const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+                if (d.getUTCDay() !== 0) {
+                    hint.textContent = 'تنبيه: التاريخ المختار ليس يوم أحد — يرجى اختيار يوم أحد.';
+                    hint.style.color = 'var(--burgundy)';
+                } else {
+                    hint.textContent = 'تاريخ صحيح (يوم أحد).';
+                    hint.style.color = 'var(--success)';
+                }
+            });
+        })();
+    </script>
+}

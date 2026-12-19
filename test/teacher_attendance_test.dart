@@ -136,6 +136,8 @@ void main() {
     );
     await tester.tap(find.byTooltip('طلبات الحضور'));
     await tester.pumpAndSettle();
+    await tester.drag(find.text(visitor.fullName!), const Offset(-220, 0));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('قبول الطلب'));
     await tester.pumpAndSettle();
     await tester.pageBack();
@@ -226,6 +228,117 @@ void main() {
         api.startPlannedLecture(teacher: teacher, lectureId: next.id),
         errorCode('lectureUnavailable'),
       );
+    },
+  );
+
+  testWidgets(
+    'teacher can return to the exact active lecture QR after pressing back',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final api = MockAttendanceApi();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TeacherHomeScreen(
+            user: teacher,
+            api: api,
+            onSignOut: () async {},
+            onOpenProfile: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('resume-active-lecture')), findsNothing);
+
+      // Start the default scheduled lecture from the home hero card.
+      await tester.tap(find.text('إنشاء محاضرة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-default-lecture')));
+      await tester.pumpAndSettle();
+
+      final initialQr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(initialQr.key, isA<ValueKey<String>>());
+
+      // Press Back without ending the lecture.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('محاضرة جارية الآن'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('resume-active-lecture')),
+        findsOneWidget,
+      );
+
+      // Return to the exact same lecture QR barcode.
+      await tester.tap(find.byKey(const ValueKey('resume-active-lecture')));
+      await tester.pumpAndSettle();
+
+      final resumedQr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(resumedQr.key, initialQr.key);
+
+      // End the lecture and go back: the resume banner must disappear.
+      await tester.ensureVisible(find.text('إنهاء المحاضرة'));
+      await tester.tap(find.text('إنهاء المحاضرة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إنهاء نهائي'));
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('محاضرة جارية الآن'), findsNothing);
+      expect(find.byKey(const ValueKey('resume-active-lecture')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'landscape create-lecture bottom sheet scrolls without overflow and reveal drawer hides redundant heading',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final api = MockAttendanceApi();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TeacherHomeScreen(
+            user: teacher,
+            api: api,
+            onSignOut: () async {},
+            onOpenProfile: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open Reveal side navigation and verify "القائمة الجانبية" heading is removed.
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('القائمة الجانبية'), findsNothing);
+      final drawerSemester = find.descendant(
+        of: find.byKey(const ValueKey('reveal-nav-menu')),
+        matching: find.text('جدول الفصل'),
+      );
+      expect(drawerSemester, findsOneWidget);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+
+      // Open Create Lecture sheet in landscape (360px height): zero overflow and both options reachable.
+      await tester.ensureVisible(find.text('إنشاء محاضرة'));
+      await tester.tap(find.text('إنشاء محاضرة'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('start-default-lecture')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('start-other-lecture')));
+      expect(find.byKey(const ValueKey('start-other-lecture')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

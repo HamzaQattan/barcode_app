@@ -1,0 +1,155 @@
+@model List<WebApplicationQR_CodeStudent.Models.AdminSubjectItem>
+@{
+    ViewData["Title"] = "المواد ورموز الدعوة";
+    ViewData["ScreenHeader"] = "المواد الدراسية ورموز الدعوة";
+    var invites = ViewBag.InviteCodes as List<WebApplicationQR_CodeStudent.Models.AdminInviteCodeItem> ?? new();
+}
+
+<div class="page-container stack-lg">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success" style="margin-bottom: 0;">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="app-alert app-alert--error" style="margin-bottom: 0;">@TempData["ErrorMessage"]</div>
+    }
+
+    <!-- Add Subject Card -->
+    <div class="app-card stack-md">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800;">إضافة مادة دراسية جديدة</h2>
+        <form asp-controller="Admin" asp-action="AddSubject" method="post">
+            @Html.AntiForgeryToken()
+            <div class="grid-4">
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label for="subName">اسم المادة</label>
+                    <input id="subName" name="name" type="text" class="app-input" placeholder="مثال: أمن المعلومات" required />
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label for="subYear">السنة الدراسية</label>
+                    <select id="subYear" name="studyYear" class="app-select">
+                        <option value="1">السنة الأولى</option>
+                        <option value="2" selected>السنة الثانية</option>
+                        <option value="3">السنة الثالثة</option>
+                        <option value="4">السنة الرابعة</option>
+                        <option value="5">السنة الخامسة</option>
+                    </select>
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label for="subQuota">مقاعد المدرّسين</label>
+                    <input id="subQuota" name="teacherSeatQuota" type="number" min="1" max="10" value="2" class="app-input tabular" />
+                </div>
+                <div class="row-gap" style="gap: 8px; align-items: flex-end;">
+                    <div class="form-field" style="flex: 1; margin-bottom: 0;">
+                        <label for="subPrac">عملي/أسبوع</label>
+                        <input id="subPrac" name="practicalPerWeek" type="number" min="0" max="5" value="1" class="app-input tabular" />
+                    </div>
+                    <div class="form-field" style="flex: 1; margin-bottom: 0;">
+                        <label for="subTheo">نظري/أسبوع</label>
+                        <input id="subTheo" name="theoreticalPerWeek" type="number" min="0" max="5" value="1" class="app-input tabular" />
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top: 14px;">
+                <button type="submit" class="btn-app btn-app--primary">حفظ المادة وإصدار رمز دعوة</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Subjects Table -->
+    <div class="stack-sm">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800;">المواد المعتمدة (@Model.Count)</h2>
+        <div class="table-wrap">
+            <table class="app-table">
+                <thead>
+                    <tr>
+                        <th>المادة</th>
+                        <th>السنة</th>
+                        <th>مقاعد المدرّسين</th>
+                        <th>العبء الأسبوعي</th>
+                        <th>إصدار دعوة جديدة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sub in Model)
+                    {
+                        <tr>
+                            <td><strong>@sub.Name</strong></td>
+                            <td class="tabular">السنة @sub.StudyYear</td>
+                            <td class="tabular">@sub.TeacherSeatQuota مقاعد</td>
+                            <td class="tabular">@sub.TheoreticalPerWeek نظري &middot; @sub.PracticalPerWeek عملي</td>
+                            <td>
+                                <form asp-controller="Admin" asp-action="IssueInvite" method="post" class="row-gap" style="margin: 0;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="subjectId" value="@sub.Id" />
+                                    <select name="roleLabel" class="app-select" style="width: auto; min-height: 36px; padding: 4px 10px; font-size: 13.5px;">
+                                        <option value="عملي">عملي</option>
+                                        <option value="نظري">نظري</option>
+                                    </select>
+                                    <button type="submit" class="btn-app btn-app--outlined" style="min-height: 36px; padding: 4px 12px; font-size: 13.5px;">
+                                        إصدار رمز
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Single-Use Invite Codes Table -->
+    <div class="stack-sm">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800;">رموز دعوة المدرّسين (@invites.Count)</h2>
+        <div class="table-wrap">
+            <table class="app-table">
+                <thead>
+                    <tr>
+                        <th>رمز الدعوة</th>
+                        <th>المادة</th>
+                        <th>الصفة</th>
+                        <th>الحالة</th>
+                        <th>المدرّس المرتبط</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var inv in invites)
+                    {
+                        <tr>
+                            <td class="ltr tabular" style="font-weight: 800; color: var(--petrol);">@inv.Code</td>
+                            <td>@inv.SubjectName</td>
+                            <td>@inv.RoleLabel</td>
+                            <td>
+                                @if (inv.IsUsed)
+                                {
+                                    <span class="status-absent">مستخدم</span>
+                                }
+                                else
+                                {
+                                    <span class="status-present">متاح</span>
+                                }
+                            </td>
+                            <td>@(inv.UsedByTeacher ?? "—")</td>
+                            <td>
+                                <div class="row-gap">
+                                    <button type="button" class="btn-app btn-app--outlined" style="min-height: 34px; padding: 4px 12px; font-size: 13px;"
+                                            onclick="window.copyCodeText('@inv.Code')">
+                                        نسخ
+                                    </button>
+                                    <form asp-controller="Admin" asp-action="ReissueInvite" method="post" style="margin: 0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="inviteId" value="@inv.Id" />
+                                        <button type="submit" class="btn-app btn-app--outlined" style="min-height: 34px; padding: 4px 12px; font-size: 13px;">
+                                            إعادة إصدار
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

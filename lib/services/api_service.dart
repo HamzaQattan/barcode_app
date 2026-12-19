@@ -12,7 +12,7 @@ final AttendanceApi attendanceApi = buildAttendanceApi(
 
 AttendanceApi buildAttendanceApi(
   String configuredUrl, {
-  bool allowDemo = kDebugMode,
+  bool allowDemo = kDebugMode || kProfileMode,
 }) {
   final url = configuredUrl.trim();
   if (url.isEmpty) {

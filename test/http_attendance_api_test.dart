@@ -1331,6 +1331,9 @@ void main() {
         if (request.url.path.endsWith('/teacher/semester')) {
           return http.Response('', 503);
         }
+        if (request.url.path.endsWith('/sessions/active')) {
+          return http.Response('', 204);
+        }
         return http.Response('', 401);
       }),
     );

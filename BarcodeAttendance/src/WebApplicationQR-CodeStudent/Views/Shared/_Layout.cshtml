@@ -1,0 +1,239 @@
+﻿@{
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    var isHeroHeader = ViewData["HeroTopBar"] as bool? == true;
+    var isGlassyAuth = ViewData["GlassyAuthPage"] as bool? == true;
+    var screenHeader = ViewData["ScreenHeader"] as string;
+    var showDateStrip = ViewData["ShowDateStrip"] as bool? == true;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    var now = DateTime.Now;
+    var dayName = now.DayOfWeek switch
+    {
+        DayOfWeek.Sunday => "الأحد",
+        DayOfWeek.Monday => "الإثنين",
+        DayOfWeek.Tuesday => "الثلاثاء",
+        DayOfWeek.Wednesday => "الأربعاء",
+        DayOfWeek.Thursday => "الخميس",
+        DayOfWeek.Friday => "الجمعة",
+        DayOfWeek.Saturday => "السبت",
+        _ => ""
+    };
+    var numericDate = now.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture);
+    var brandController = role == "Admin" ? "Admin" : role == "Teacher" ? "Dashboard" : "Home";
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>barcode — @(ViewData["Title"] ?? "مكافح الغائبين")</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="icon" href="~/favicon.ico" sizes="any" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/apple-touch-icon.png" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        (function () {
+            if (localStorage.getItem('barcode_web_theme') === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+            var pack = localStorage.getItem('barcode_web_theme_pack') || 'studio';
+            if (pack !== 'studio' && pack !== 'coastal' && pack !== 'coral' && pack !== 'terracotta') {
+                pack = 'studio';
+            }
+            document.documentElement.setAttribute('data-theme-pack', pack);
+        })();
+    </script>
+</head>
+<body class="app-shell @(isGlassyAuth ? "app-shell--glassy-auth" : "") @(!isGlassyAuth && !string.IsNullOrEmpty(role) ? "app-shell--has-reveal" : "")">
+    @if (!isGlassyAuth && !string.IsNullOrEmpty(role))
+    {
+        <aside class="reveal-nav-panel" id="reveal-nav-panel" aria-label="التنقل" aria-hidden="true">
+            <nav class="reveal-nav-panel__links">
+                @if (role == "Teacher")
+                {
+                    <a asp-controller="Dashboard" asp-action="Index"
+                       class="reveal-nav-link @(currentController == "Dashboard" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                    <a asp-controller="Attendance" asp-action="Index"
+                       class="reveal-nav-link @(currentController == "Attendance" && currentAction == "Index" ? "is-active" : "")">سجل المحاضرات</a>
+                    <a asp-controller="Attendance" asp-action="Groups"
+                       class="reveal-nav-link @(currentController == "Attendance" && currentAction == "Groups" ? "is-active" : "")">حضور الفئات</a>
+                    <a asp-controller="Dashboard" asp-action="Semester"
+                       class="reveal-nav-link @(currentController == "Dashboard" && currentAction == "Semester" ? "is-active" : "")">جدول الفصل</a>
+                    <a asp-controller="Dashboard" asp-action="Visits"
+                       class="reveal-nav-link @(currentController == "Dashboard" && currentAction == "Visits" ? "is-active" : "")">طلاب من فئة أخرى</a>
+                }
+                else if (role == "Admin")
+                {
+                    <a asp-controller="Admin" asp-action="Index"
+                       class="reveal-nav-link @(currentController == "Admin" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                    <a asp-controller="Admin" asp-action="Subjects"
+                       class="reveal-nav-link @(currentController == "Admin" && currentAction == "Subjects" ? "is-active" : "")">المواد والدعوات</a>
+                    <a asp-controller="Admin" asp-action="Students"
+                       class="reveal-nav-link @(currentController == "Admin" && currentAction == "Students" ? "is-active" : "")">الطلاب والفئات</a>
+                    <a asp-controller="Admin" asp-action="Semester"
+                       class="reveal-nav-link @(currentController == "Admin" && currentAction == "Semester" ? "is-active" : "")">خطة الفصل</a>
+                    <a asp-controller="Admin" asp-action="Devices"
+                       class="reveal-nav-link @(currentController == "Admin" && currentAction == "Devices" ? "is-active" : "")">الأجهزة</a>
+                }
+                <a asp-controller="Account" asp-action="Profile"
+                   class="reveal-nav-link @(currentController == "Account" && currentAction == "Profile" ? "is-active" : "")">الملف الشخصي</a>
+            </nav>
+
+            <div class="reveal-nav-panel__footer">
+                <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0; width: 100%;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn-signout" style="width: 100%; justify-content: center;">
+                        تسجيل الخروج
+                    </button>
+                </form>
+            </div>
+        </aside>
+    }
+
+    <div class="reveal-app-stage" id="reveal-app-stage">
+        <div class="reveal-stage-scrim" id="reveal-stage-scrim" aria-hidden="true"></div>
+    <header class="app-topbar @(isHeroHeader ? "app-topbar--hero" : "") @(isGlassyAuth ? "app-topbar--glassy" : "")">
+        <div class="app-topbar__inner">
+            <div class="app-topbar__start">
+                @if (isGlassyAuth)
+                {
+                    <div class="glass-theme-dock" role="group" aria-label="تبديل ثيم التصميم">
+                        <button type="button" class="theme-dot" data-pack="studio" onclick="window.setAppThemePack('studio')" title="الاستوديو" aria-label="ثيم الاستوديو" style="--dot-a:#0B6B70;--dot-b:#E5BA4E;"></button>
+                        <button type="button" class="theme-dot" data-pack="coastal" onclick="window.setAppThemePack('coastal')" title="الموج المحايد" aria-label="ثيم الموج المحايد" style="--dot-a:#0E3847;--dot-b:#D19A1A;"></button>
+                        <button type="button" class="theme-dot" data-pack="terracotta" onclick="window.setAppThemePack('terracotta')" title="التراكوتا" aria-label="ثيم التراكوتا" style="--dot-a:#C46D3B;--dot-b:#5C3E2B;"></button>
+                        <button type="button" class="theme-dot" data-pack="coral" onclick="window.setAppThemePack('coral')" title="المرجان الهندسي" aria-label="ثيم المرجان الهندسي" style="--dot-a:#D6505D;--dot-b:#F7C84E;"></button>
+                    </div>
+                }
+                else if (role == "Teacher")
+                {
+                    <button type="button" class="icon-btn reveal-nav-toggle" id="reveal-nav-toggle"
+                            onclick="window.toggleRevealNav()" aria-expanded="false" aria-controls="reveal-nav-panel"
+                            aria-label="التنقل" title="التنقل">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                    </button>
+                    <nav class="nav-inline" aria-label="تنقل المدرّس">
+                        <a asp-controller="Dashboard" asp-action="Index"
+                           class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                        <a asp-controller="Attendance" asp-action="Index"
+                           class="nav-inline__link @(currentController == "Attendance" && currentAction == "Index" ? "is-active" : "")">السجل</a>
+                        <a asp-controller="Attendance" asp-action="Groups"
+                           class="nav-inline__link @(currentController == "Attendance" && currentAction == "Groups" ? "is-active" : "")">الفئات</a>
+                        <a asp-controller="Dashboard" asp-action="Semester"
+                           class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Semester" ? "is-active" : "")">الجدول</a>
+                        <a asp-controller="Dashboard" asp-action="Visits"
+                           class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Visits" ? "is-active" : "")">الزيارات</a>
+                    </nav>
+                }
+                else if (role == "Admin")
+                {
+                    <button type="button" class="icon-btn reveal-nav-toggle" id="reveal-nav-toggle"
+                            onclick="window.toggleRevealNav()" aria-expanded="false" aria-controls="reveal-nav-panel"
+                            aria-label="التنقل" title="التنقل">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                    </button>
+                    <nav class="nav-inline" aria-label="تنقل إدارة القسم">
+                        <a asp-controller="Admin" asp-action="Index"
+                           class="nav-inline__link @(currentController == "Admin" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                        <a asp-controller="Admin" asp-action="Subjects"
+                           class="nav-inline__link @(currentController == "Admin" && currentAction == "Subjects" ? "is-active" : "")">المواد والدعوات</a>
+                        <a asp-controller="Admin" asp-action="Students"
+                           class="nav-inline__link @(currentController == "Admin" && currentAction == "Students" ? "is-active" : "")">الطلاب والفئات</a>
+                        <a asp-controller="Admin" asp-action="Semester"
+                           class="nav-inline__link @(currentController == "Admin" && currentAction == "Semester" ? "is-active" : "")">خطة الفصل</a>
+                        <a asp-controller="Admin" asp-action="Devices"
+                           class="nav-inline__link @(currentController == "Admin" && currentAction == "Devices" ? "is-active" : "")">الأجهزة</a>
+                    </nav>
+                }
+            </div>
+
+            <a asp-controller="@brandController" asp-action="Index" class="barcode-wordmark" aria-label="barcode">
+                <span class="barcode-wordmark__bars" aria-hidden="true">
+                    <span class="barcode-wordmark__bar barcode-wordmark__bar--med"></span>
+                    <span class="barcode-wordmark__bar barcode-wordmark__bar--thin"></span>
+                    <span class="barcode-wordmark__bar barcode-wordmark__bar--wide"></span>
+                </span>
+                <span class="barcode-wordmark__text">barcode</span>
+            </a>
+
+            <div class="app-topbar__end">
+                <button type="button" class="icon-btn" onclick="window.toggleAppTheme()" title="تبديل المظهر" aria-label="تبديل المظهر">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                </button>
+                @if (!string.IsNullOrEmpty(role))
+                {
+                    <a asp-controller="Account" asp-action="Profile" class="icon-btn" title="الملف الشخصي" aria-label="الملف الشخصي">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </a>
+                }
+            </div>
+        </div>
+        @if (role == "Teacher")
+        {
+            <nav class="nav-mobile" aria-label="تنقل المدرّس للجوال">
+                <a asp-controller="Dashboard" asp-action="Index" class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                <a asp-controller="Attendance" asp-action="Index" class="nav-inline__link @(currentController == "Attendance" && currentAction == "Index" ? "is-active" : "")">السجل</a>
+                <a asp-controller="Attendance" asp-action="Groups" class="nav-inline__link @(currentController == "Attendance" && currentAction == "Groups" ? "is-active" : "")">الفئات</a>
+                <a asp-controller="Dashboard" asp-action="Semester" class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Semester" ? "is-active" : "")">الجدول</a>
+                <a asp-controller="Dashboard" asp-action="Visits" class="nav-inline__link @(currentController == "Dashboard" && currentAction == "Visits" ? "is-active" : "")">الزيارات</a>
+            </nav>
+        }
+        else if (role == "Admin")
+        {
+            <nav class="nav-mobile" aria-label="تنقل إدارة القسم للجوال">
+                <a asp-controller="Admin" asp-action="Index" class="nav-inline__link @(currentController == "Admin" && currentAction == "Index" ? "is-active" : "")">الرئيسية</a>
+                <a asp-controller="Admin" asp-action="Subjects" class="nav-inline__link @(currentController == "Admin" && currentAction == "Subjects" ? "is-active" : "")">المواد</a>
+                <a asp-controller="Admin" asp-action="Students" class="nav-inline__link @(currentController == "Admin" && currentAction == "Students" ? "is-active" : "")">الطلاب</a>
+                <a asp-controller="Admin" asp-action="Semester" class="nav-inline__link @(currentController == "Admin" && currentAction == "Semester" ? "is-active" : "")">الخطة</a>
+                <a asp-controller="Admin" asp-action="Devices" class="nav-inline__link @(currentController == "Admin" && currentAction == "Devices" ? "is-active" : "")">الأجهزة</a>
+            </nav>
+        }
+    </header>
+
+    @if (showDateStrip)
+    {
+        <div class="app-subbar app-subbar--canvas">
+            <div class="app-subbar__inner">
+                <span class="date-strip__day">@dayName</span>
+                <span class="date-strip__num ltr tabular">@numericDate</span>
+            </div>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(screenHeader))
+    {
+        <div class="app-subbar">
+            <div class="app-subbar__inner">
+                <h1 class="app-subbar__title">@screenHeader</h1>
+                @if (IsSectionDefined("HeaderActions"))
+                {
+                    @await RenderSectionAsync("HeaderActions", required: false)
+                }
+            </div>
+        </div>
+    }
+
+    <main class="app-main" role="main">
+        @RenderBody()
+    </main>
+
+    @if (!string.IsNullOrEmpty(role))
+    {
+        <footer class="app-footer">
+            <div class="app-footer__inner">
+                <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn-signout">
+                        تسجيل الخروج
+                    </button>
+                </form>
+                <span class="text-muted" style="font-size: 13px;">مكافح الغائبين</span>
+            </div>
+        </footer>
+    }
+    </div>
+
+    <script src="~/js/qr-card-art.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

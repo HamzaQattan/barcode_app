@@ -960,6 +960,72 @@ class HttpAttendanceApi implements AttendanceApi, AuthenticatedAttendanceApi {
     }
   }
 
+  @override
+  Future<LectureSession?> getActiveSession({required User teacher}) async {
+    final actor = _scheduleActor(teacher);
+    final saved = await _readSemesterState(teacher);
+    if ((saved.pending.isNotEmpty ||
+            saved.endings.isNotEmpty ||
+            saved.ongoing.isNotEmpty) &&
+        await _hasNetwork?.call() == false) {
+      final latest = await _readSemesterState(teacher);
+      if (actor.token != _session?.token) throw _sessionRequired;
+      return _firstActive(
+        _mergeSessions(latest, const [], includeCached: true),
+      );
+    }
+    if (actor.token != _session?.token) throw _sessionRequired;
+    final revision = _lectureRevision;
+    try {
+      final raw = await _send(
+        'GET',
+        ['sessions', 'active'],
+        actor: teacher,
+        requiredRole: UserRole.teacher,
+      );
+      final remote = raw == null ? null : _parse(raw, _lecture);
+      return await _withScheduleLock(teacher, () async {
+        final latest = await _readSemesterState(teacher);
+        if (actor.token != _session?.token) throw _sessionRequired;
+        if (revision != _lectureRevision) {
+          return _firstActive(
+            _mergeSessions(latest, const [], includeCached: true),
+          );
+        }
+        if (_scheduleVault != null && remote != null && !remote.isEnded) {
+          _lectureRevision++;
+          await _saveSemesterState(
+            teacher,
+            latest.copyWith(ongoing: {...latest.ongoing, remote.id: remote}),
+          );
+        }
+        return _firstActive(
+          _mergeSessions(latest, remote == null ? const [] : [remote]),
+        );
+      });
+    } on ApiException catch (error) {
+      if (error.code == 'notFound' || error.code == 'httpError') {
+        final sessions = await getSessions(teacher: teacher);
+        return _firstActive(sessions);
+      }
+      if (_isConnectionFailure(error)) {
+        final latest = await _readSemesterState(teacher);
+        if (actor.token != _session?.token) throw _sessionRequired;
+        return _firstActive(
+          _mergeSessions(latest, const [], includeCached: true),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  static LectureSession? _firstActive(List<LectureSession> sessions) {
+    for (final session in sessions) {
+      if (!session.isEnded) return session;
+    }
+    return null;
+  }
+
   static List<LectureSession> _mergeSessions(
     _SemesterState saved,
     Iterable<LectureSession> remote, {
@@ -1077,6 +1143,11 @@ class HttpAttendanceApi implements AttendanceApi, AuthenticatedAttendanceApi {
         weekNumber: row['weekNumber'] == null
             ? null
             : _positiveInt(row['weekNumber']),
+        lectureDate: row['lectureDate'] != null
+            ? _date(row['lectureDate'])
+            : row['createdAt'] != null
+            ? _date(row['createdAt'])
+            : _date(row['scannedAt']),
         student: AttendanceRecord(
           studentId: _id(row['studentId']),
           fullName: _string(row['fullName']),

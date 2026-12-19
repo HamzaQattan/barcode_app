@@ -1,0 +1,106 @@
+@model List<WebApplicationQR_CodeStudent.Models.AdminStudentItem>
+@{
+    ViewData["Title"] = "استعادة الأجهزة";
+    ViewData["ScreenHeader"] = "استعادة أجهزة الطلاب";
+    var query = ViewBag.Query as string ?? "";
+}
+
+<div class="page-container stack-md">
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="app-alert app-alert--success" style="margin-bottom: 0;">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="app-alert app-alert--error" style="margin-bottom: 0;">@TempData["ErrorMessage"]</div>
+    }
+
+    <form asp-controller="Admin" asp-action="Devices" method="get" class="app-card row-gap">
+        <input name="query" type="search" class="app-input" style="flex: 1; min-width: 220px;"
+               value="@query" placeholder="ابحث بالرقم الجامعي أو اسم الطالب..." />
+        <button type="submit" class="btn-app btn-app--primary">بحث</button>
+        @if (!string.IsNullOrEmpty(query))
+        {
+            <a asp-controller="Admin" asp-action="Devices" class="btn-app btn-app--outlined">إلغاء التصفية</a>
+        }
+    </form>
+
+    <div class="table-wrap">
+        <table class="app-table">
+            <thead>
+                <tr>
+                    <th>الرقم الجامعي</th>
+                    <th>الطالب</th>
+                    <th>الجهاز المرتبط</th>
+                    <th>معرّف التثبيت</th>
+                    <th>آخر نشاط</th>
+                    <th>إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var st in Model)
+                {
+                    var isBound = !string.IsNullOrEmpty(st.BoundDeviceId);
+                    <tr>
+                        <td class="ltr tabular" style="font-weight: 700;">@st.UniversityNumber</td>
+                        <td>
+                            <strong>@st.FullName</strong>
+                            <div class="text-muted tabular" style="font-size: 12.5px;">س@st.StudyYear &middot; الفئة @st.Group</div>
+                        </td>
+                        <td>
+                            @if (isBound)
+                            {
+                                <span>@st.BoundDeviceLabel</span>
+                            }
+                            else
+                            {
+                                <span class="status-absent">غير مرتبط بجهاز</span>
+                            }
+                        </td>
+                        <td class="ltr tabular" style="font-size: 13px; color: var(--muted);">@(st.BoundDeviceId ?? "—")</td>
+                        <td class="ltr tabular">@(st.LastActiveNumeric ?? "—")</td>
+                        <td>
+                            @if (isBound)
+                            {
+                                <button type="button" class="btn-app btn-app--danger-outline" style="min-height: 36px; padding: 6px 12px; font-size: 13px;"
+                                        onclick="openUnbindModal('@st.UniversityNumber', '@st.FullName', '@st.BoundDeviceLabel')">
+                                    فك الربط
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-muted" style="font-size: 13px;">جاهز للربط</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="unbind-device-modal" class="app-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unbind-title">
+    <div class="app-modal stack-md">
+        <h2 id="unbind-title" style="margin: 0; font-size: 18px; font-weight: 800;">تأكيد فك ربط الجهاز</h2>
+        <p id="unbind-desc" class="text-muted" style="margin: 0;"></p>
+        <div class="row-gap" style="justify-content: flex-end;">
+            <button type="button" class="btn-app btn-app--outlined" onclick="window.closeAppModal('unbind-device-modal')">إلغاء</button>
+            <form asp-controller="Admin" asp-action="UnbindDevice" method="post" style="margin: 0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="unbind-uni" name="universityNumber" value="" />
+                <button type="submit" class="btn-app btn-app--danger">تأكيد فك الربط وإلغاء الجلسات</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openUnbindModal(uni, name, device) {
+            document.getElementById('unbind-uni').value = uni;
+            document.getElementById('unbind-desc').textContent =
+                `سيتم فك ربط الجهاز (${device}) عن حساب الطالب «${name}» (${uni}) وإلغاء جميع جلساته السابقة فوراً ليتمكن من التفعيل على جهاز جديد.`;
+            window.openAppModal('unbind-device-modal');
+        }
+    </script>
+}

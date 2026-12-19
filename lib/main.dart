@@ -7,6 +7,7 @@ import 'models/user.dart';
 import 'screens/account/profile_screen.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'widgets/app_chrome.dart';
 import 'screens/auth/welcome_screen.dart';
 import 'screens/student/student_home_screen.dart';
 import 'screens/teacher/teacher_home_screen.dart';
@@ -130,6 +131,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 
+  void _openThemePicker(BuildContext context) {
+    unawaited(showThemePackPicker(context, _theme));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -161,8 +166,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
+        theme: AppTheme.build(_theme.pack, Brightness.light),
+        darkTheme: AppTheme.build(_theme.pack, Brightness.dark),
         themeMode: _theme.mode,
         home: ListenableBuilder(
           listenable: _auth,
@@ -185,6 +190,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 api: _api,
                 onSignOut: _auth.signOut,
                 onOpenProfile: () => _openProfile(context),
+                onOpenThemePicker: () => _openThemePicker(context),
               ),
               UserRole.student => StudentHomeScreen(
                 key: ValueKey(user.id),
@@ -193,6 +199,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     _api.getStudentAttendanceSummary(student: user),
                 onSignOut: _auth.signOut,
                 onOpenProfile: () => _openProfile(context),
+                onOpenThemePicker: () => _openThemePicker(context),
                 createAttendanceSync:
                     widget.createAttendanceSync ??
                     (student) =>

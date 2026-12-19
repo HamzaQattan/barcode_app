@@ -118,13 +118,16 @@ void main() {
       expect(find.text('طالب second'), findsOneWidget);
 
       for (var index = 0; index < 3; index++) {
+        await tester.drag(find.byType(Card).first, const Offset(-220, 0));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('قبول الطلب').first);
         await tester.pumpAndSettle();
       }
       expect(find.text('لا توجد طلبات حضور معلّقة.'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('المدرّس'), findsOneWidget);
+      expect(find.text('barcode'), findsOneWidget);
+      expect(find.text('المدرّس'), findsNothing);
       final emptyBadge = tester.widget<Badge>(
         find.descendant(
           of: find.byTooltip('طلبات الحضور'),

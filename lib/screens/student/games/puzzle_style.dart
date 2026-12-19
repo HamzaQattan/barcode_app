@@ -1,4 +1,10 @@
+import 'dart:math' as math;
+
+import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_chrome.dart';
 
 enum PuzzleStyle {
   mines(
@@ -34,43 +40,117 @@ enum PuzzleStyle {
   );
 }
 
-class PuzzleStage extends StatelessWidget {
+class PuzzleStage extends StatefulWidget {
   const PuzzleStage({
     super.key,
     required this.style,
     required this.children,
+    this.title,
+    this.celebrate = false,
     this.maxWidth = 480,
   });
 
   final PuzzleStyle style;
   final List<Widget> children;
+  final String? title;
+  final bool celebrate;
   final double maxWidth;
+
+  @override
+  State<PuzzleStage> createState() => _PuzzleStageState();
+}
+
+class _PuzzleStageState extends State<PuzzleStage> {
+  late final ConfettiController _confetti = ConfettiController(
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didUpdateWidget(covariant PuzzleStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.celebrate && widget.celebrate) {
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _confetti.play();
+      }
+    } else if (oldWidget.celebrate && !widget.celebrate) {
+      _confetti.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _confetti.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final surface = theme.colorScheme.surface;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(surface, style.panel(context), 0.62)!, surface],
-          stops: const [0, 0.64],
+    return Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.title != null) AppScreenHeader(title: widget.title!),
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color.lerp(surface, widget.style.panel(context), 0.62)!,
+                      surface,
+                    ],
+                    stops: const [0, 0.64],
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: widget.maxWidth),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                        children: widget.children,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-              children: children,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConfettiWidget(
+                confettiController: _confetti,
+                blastDirection: math.pi / 2,
+                blastDirectionality: BlastDirectionality.directional,
+                emissionFrequency: 0.04,
+                numberOfParticles: 12,
+                maxBlastForce: 14,
+                minBlastForce: 6,
+                gravity: 0.24,
+                minimumSize: const Size(6, 4),
+                maximumSize: const Size(11, 7),
+                colors: const [
+                  AppTheme.petrol,
+                  AppTheme.coral,
+                  Color(0xFFDAA43A),
+                  Color(0xFF4BA594),
+                ],
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

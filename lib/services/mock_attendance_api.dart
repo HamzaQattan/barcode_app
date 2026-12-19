@@ -444,10 +444,16 @@ class MockAttendanceApi implements AttendanceApi {
     final plan = _semesterSchedule(teacher);
     final lecture = _findPlannedLecture(plan, lectureId);
     final slot = lecture.slot;
-    if (plan.nextLecture(_clock(), group: lecture.group, kind: slot.kind)?.id !=
-        lectureId) {
+    final now = _clock();
+    final currentMatch = plan
+        .nextLecture(now, group: lecture.group, kind: slot.kind)
+        ?.id;
+    final earlyMatch = plan
+        .nextPlannedLecture(now, group: lecture.group, kind: slot.kind)
+        ?.id;
+    if (currentMatch != lectureId && earlyMatch != lectureId) {
       throw const ApiException(
-        message: 'هذه المحاضرة ليست التالية في جدول هذا الأسبوع.',
+        message: 'هذه المحاضرة ليست التالية في جدول الفصل.',
         code: 'lectureUnavailable',
       );
     }
@@ -558,6 +564,15 @@ class MockAttendanceApi implements AttendanceApi {
         .map((lecture) => lecture.current)
         .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<LectureSession?> getActiveSession({required User teacher}) async {
+    final sessions = await getSessions(teacher: teacher);
+    for (final session in sessions) {
+      if (!session.isEnded) return session;
+    }
+    return null;
   }
 
   @override
@@ -674,6 +689,7 @@ class MockAttendanceApi implements AttendanceApi {
                   ? lecture.current.groups.single
                   : null,
               weekNumber: lecture.current.weekNumber,
+              lectureDate: lecture.current.createdAt,
             ),
     ];
   }
